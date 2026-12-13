@@ -295,6 +295,8 @@ function openStart() {
   $('start').hidden = false; $('start-err').hidden = true;
   const canTab = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad/i.test(navigator.userAgent);
   $('src-tab').hidden = !canTab; $('tab-hint').hidden = !canTab;
+  const apk = /Android/i.test(navigator.userAgent) && !ANDROID && location.protocol === 'https:';
+  $('get-apk').hidden = !apk; $('apk-hint').hidden = !apk;
 }
 function begin() {
   $('start').hidden = true; started = true; quietSince = performance.now();

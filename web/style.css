@@ -16,6 +16,7 @@ h1 { margin: 10px 0 4px; font-size: 30px; letter-spacing: .5px; }
 .lede { margin: 0 0 22px; opacity: .8; }
 .big { display: block; width: 100%; padding: 14px 16px; border: 0; border-radius: 14px; font-size: 17px; font-weight: 600;
   background: linear-gradient(135deg, #ff3cac, #784ba0 60%, #2b86c5); color: #fff; }
+.big.apk { text-decoration: none; margin-top: 6px; background: linear-gradient(135deg, #2b86c5, #784ba0); }
 .big.alt { background: rgba(255,255,255,.12); margin-top: 6px; }
 .hint { font-size: 13px; opacity: .7; margin: 8px 2px 14px; }
 .link { background: none; border: 0; text-decoration: underline; opacity: .75; padding: 6px; }

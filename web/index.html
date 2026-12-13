@@ -12,6 +12,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="style.css">
+<script>window.GLOWMIX_SHARE_URL = 'https://app.arizerner.com/glowmix/';</script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -26,6 +27,8 @@
     <p class="hint" id="tab-hint">Pick the tab playing music (e.g. open.spotify.com) and keep <b>Share audio</b> switched on.</p>
     <button id="src-mic" class="big alt">🎤 Use the microphone</button>
     <p class="hint">For music playing anywhere else: a speaker, another device, the Spotify app.</p>
+    <a id="get-apk" class="big apk" href="glowmix.apk" hidden>📱 Get the Android app</a>
+    <p class="hint" id="apk-hint" hidden>The app hears whatever your phone plays (Spotify too, even on Bluetooth). Android will ask you to allow installing it.</p>
     <button id="src-demo" class="link">Just show me (no audio)</button>
     <p class="err" id="start-err" hidden></p>
   </div>
