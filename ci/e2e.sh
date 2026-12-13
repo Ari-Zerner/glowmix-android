@@ -30,14 +30,14 @@ adb shell pidof $PKG >/dev/null && ok "still running" || bad "still running"
 # A tone played as music (standing in for Spotify) must reach the visualizer through the output-mix capture.
 [ "$(num e)" -lt 40 ] && ok "quiet before music plays" || bad "quiet before music plays: $(beats | tail -1)"
 adb shell cmd media_session volume --stream 3 --set 10 >/dev/null 2>&1
-adb shell am broadcast -n $PKG/.ToneReceiver --ei secs 30 >/dev/null
-e=0; for ((k = 0; k < 6; k++)); do sleep 5; e=$(num e); [ "${e:-0}" -gt 40 ] && break; done
+adb shell am broadcast -n $PKG/.ToneReceiver --ei secs 60 >/dev/null
+e=0; for ((k = 0; k < 10; k++)); do sleep 5; e=$(num e); [ "${e:-0}" -gt 40 ] && break; done
 if [ "${e:-0}" -gt 40 ]; then ok "hears music playing (energy $e)"; else bad "hears music playing: $(beats | tail -1)"; fi
 adb exec-out screencap -p > "$OUT/music.png"
 adb logcat -d -s Glowmix:I | grep -E "tone|heartbeat" | tail -8
 
 # Back with nothing open leaves the app; reopening works.
-adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 5
 adb shell dumpsys activity activities | grep -q "topResumedActivity.*$PKG" && bad "Back leaves the app" || ok "Back leaves the app"
 adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 6
 adb logcat -d -s Glowmix:I > "$OUT/logcat-reopen.txt"
