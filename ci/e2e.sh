@@ -10,15 +10,16 @@ beats() { adb logcat -d -s Glowmix:I | grep heartbeat; }
 
 adb install -r "$APK" >/dev/null || { echo "install failed"; exit 1; }
 adb shell pm grant $PKG android.permission.RECORD_AUDIO
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity >/dev/null
-sleep 15
+# The emulator draws WebGL in software, so give it up to 90 s to load and settle.
+for ((k = 0; k < 18; k++)); do sleep 5; f=$(beats | tail -1 | grep -oE '"f":[0-9]+' | grep -oE '[0-9]+'); [ "${f:-0}" -gt 30 ] && break; done
 adb exec-out screencap -p > "$OUT/main.png"
 adb logcat -d > "$OUT/logcat-start.txt"
 if grep -q "visualizer ok" "$OUT/logcat-start.txt"; then ok "output-mix capture starts"; else bad "output-mix capture starts: $(grep -m1 'visualizer failed' "$OUT/logcat-start.txt")"; fi
-f=$(beats | tail -1 | grep -oE '"f":[0-9]+' | grep -oE '[0-9]+')
 if [ "${f:-0}" -gt 30 ]; then ok "the visualizer draws ($f frames)"; else bad "the visualizer draws: $(beats | tail -1)"; fi
-if grep -qiE "FATAL EXCEPTION|Uncaught" "$OUT/logcat-start.txt"; then bad "no crashes or JS errors: $(grep -m1 -iE 'FATAL EXCEPTION|Uncaught' "$OUT/logcat-start.txt")"; else ok "no crashes or JS errors"; fi
+if grep -qiE "FATAL EXCEPTION|Uncaught|js: .*Error|load error" "$OUT/logcat-start.txt"; then bad "no crashes or JS errors: $(grep -m1 -iE 'FATAL EXCEPTION|Uncaught|js: .*Error|load error' "$OUT/logcat-start.txt")"; else ok "no crashes or JS errors"; fi
 adb shell pidof $PKG >/dev/null && ok "still running" || bad "still running"
 
 # Back with nothing open leaves the app; reopening works.

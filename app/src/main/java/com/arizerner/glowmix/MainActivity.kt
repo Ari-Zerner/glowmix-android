@@ -63,7 +63,10 @@ class MainActivity : Activity() {
                 try { startActivity(Intent(Intent.ACTION_VIEW, r.url)) } catch (_: Exception) {}
                 return true
             }
-            override fun onPageFinished(v: WebView, url: String) { pageReady = true }
+            override fun onPageFinished(v: WebView, url: String) { pageReady = true; Log.i(OutputAudio.TAG, "page loaded") }
+            override fun onReceivedError(v: WebView, r: WebResourceRequest, e: android.webkit.WebResourceError) {
+                Log.w(OutputAudio.TAG, "load error ${r.url}: ${e.description}")
+            }
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(req: PermissionRequest) {
@@ -85,8 +88,16 @@ class MainActivity : Activity() {
 
     @Deprecated("pre-33 back") override fun onBackPressed() = back()
 
+    // The page closes its own sheet/controls first; if it doesn't answer quickly (still loading, busy), Back just leaves.
     private fun back() {
-        web.evaluateJavascript("window.glowBack ? glowBack() : false") { used -> if (used != "true") finish() }
+        var answered = false
+        val leave = Runnable { if (!answered) { answered = true; finish() } }
+        main.postDelayed(leave, 400)
+        web.evaluateJavascript("window.glowBack ? glowBack() : false") { used ->
+            if (answered) return@evaluateJavascript
+            answered = true; main.removeCallbacks(leave)
+            if (used != "true") finish()
+        }
     }
 
     override fun onResume() {
@@ -120,7 +131,8 @@ class MainActivity : Activity() {
     // A line in logcat every 5 s, for the emulator test and debugging: frames drawn and how loud the input is.
     private val heartbeat = object : Runnable {
         override fun run() {
-            if (pageReady) web.evaluateJavascript("JSON.stringify({f: window.__glowmix && __glowmix.frames, e: window.__glowmix && __glowmix.energy})") {
+            if (!pageReady) Log.i(OutputAudio.TAG, "heartbeat page not loaded yet")
+            else web.evaluateJavascript("JSON.stringify({f: window.__glowmix && __glowmix.frames, e: window.__glowmix && __glowmix.energy})") {
                 Log.i(OutputAudio.TAG, "heartbeat $it viz=${if (audio.error == null) "ok" else audio.error}")
             }
             main.postDelayed(this, 5000)
