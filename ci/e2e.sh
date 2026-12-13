@@ -38,9 +38,10 @@ adb exec-out screencap -p > "$OUT/music.png"
 adb logcat -d -s Glowmix:I | grep -E "tone|heartbeat" | tail -8
 
 # Back with nothing open leaves the app; reopening works.
-adb shell input keyevent KEYCODE_BACK; sleep 5
+adb shell input keyevent KEYCODE_BACK
+left=0; for ((k = 0; k < 20; k++)); do sleep 1; adb shell dumpsys activity activities | grep -q "topResumedActivity.*$PKG" || { left=1; break; }; done
 adb exec-out screencap -p > "$OUT/after-back.png"; adb logcat -d -s Glowmix:I | grep "back:" | tail -2
-adb shell dumpsys activity activities | grep -q "topResumedActivity.*$PKG" && bad "Back leaves the app" || ok "Back leaves the app"
+[ $left = 1 ] && ok "Back leaves the app" || bad "Back leaves the app"
 adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 6
 adb logcat -d -s Glowmix:I > "$OUT/logcat-reopen.txt"
 [ "$(grep -c 'visualizer ok' "$OUT/logcat-reopen.txt")" -ge 2 ] && ok "capture restarts after reopening" || bad "capture restarts after reopening"
