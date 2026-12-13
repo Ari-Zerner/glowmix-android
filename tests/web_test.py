@@ -120,8 +120,12 @@ def android_mode(b, url):
     p.evaluate('window.glowBack()') if p.is_visible('#ui') else None
     p.mouse.click(200, 400); p.wait_for_timeout(4200)
     check('android: controls auto-hide', not p.is_visible('#ui'))
+    p.evaluate('window.__glowmix.next()'); p.wait_for_timeout(300)
+    check('android: a new look announces its name', p.is_visible('#caption') and p.inner_text('#caption b') == p.evaluate('window.__glowmix.name'))
+    check('android: and what moves it', len(p.evaluate('window.__glowmix.tags')) >= 1 and p.evaluate('window.__glowmix.tags')[0] in p.inner_text('#caption'))
     p.mouse.click(200, 400); p.wait_for_timeout(100)
     check('android: tap shows controls', p.is_visible('#ui'))
+    check('android: controls show the name and tags, caption steps aside', p.inner_text('#preset-name') == p.evaluate('window.__glowmix.name') and p.locator('#reacts span').count() >= 1 and not p.is_visible('#caption'))
     b = p.evaluate('window.__glowmix.preset'); p.click('#e-next', force=True); p.wait_for_timeout(150)
     check('android: edge arrow = next look', p.evaluate('window.__glowmix.preset') != b)
     p.click('#e-prev', force=True); p.wait_for_timeout(150)

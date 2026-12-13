@@ -18,6 +18,7 @@ const settings = {
   quality: store.get('quality', 'mid'),
   gain: store.get('gain', 1),
   titles: store.get('titles', true),
+  captions: store.get('captions', true),
   asource: store.get('asource', 'phone'),
 };
 let favs = new Set(store.get('favs', []));
@@ -56,6 +57,39 @@ function nextFromBag() {
   return bag.pop();
 }
 
+// ---------- names ----------
+// looks.json gives each preset a plain name for what you see, and what in the music moves it (tools/looks/).
+let looks = {};
+fetch('looks.json').then((r) => r.ok ? r.json() : {}).then((j) => { looks = j || {}; if (current) describe(current, false); }).catch(() => {});
+const BAND = { beat: ['💥', 'beat'], bass: ['🥁', 'bass'], mid: ['🎹', 'mids'], treb: ['✨', 'highs'] };
+const EFFECT = { zoom: 'zooms', spin: 'spins', shapes: 'shapes', ribbons: 'ribbons', glow: 'glow', colour: 'colours', drift: 'drifts',
+  sway: 'sways', stretch: 'stretches', waveform: 'wave', border: 'frame', trails: 'trails', echo: 'echo', grid: 'grid', wobble: 'wobbles' };
+function lookName(n) { return (looks[n] && looks[n].n) || n.replace(/^[_$\s]+/, '').replace(/^.*? - /, ''); }
+function reactTags(n) {
+  const byBand = new Map();   // one tag per band: "💥 beat → shapes, ribbons"
+  for (const [band, eff] of (looks[n] && looks[n].r) || []) byBand.set(band, [...(byBand.get(band) || []), EFFECT[eff] || eff]);
+  return [...byBand].map(([band, effs]) => {
+    if (band === 'sound') return '〰 draws the sound';
+    if (band === 'none') return '🌊 moves by itself';
+    const [icon, word] = BAND[band] || ['🎵', band];
+    return `${icon} ${word} → ${effs.join(', ')}`;
+  });
+}
+let captionTimer = 0;
+function describe(n, announce) {
+  $('preset-name').textContent = lookName(n);
+  $('preset-name').title = n;   // the preset's original name, on hover
+  const tags = reactTags(n);
+  $('reacts').innerHTML = ''; for (const t of tags) { const s = document.createElement('span'); s.textContent = t; $('reacts').appendChild(s); }
+  if (announce && settings.captions && $('ui').hidden && started) {
+    const c = $('caption'); c.innerHTML = ''; const b = document.createElement('b'); b.textContent = lookName(n); c.appendChild(b);
+    if (tags.length) { const sp = document.createElement('span'); sp.textContent = tags.join('  ·  '); c.appendChild(sp); }
+    c.hidden = false; c.classList.add('on'); clearTimeout(captionTimer);
+    captionTimer = setTimeout(() => { c.classList.remove('on'); setTimeout(() => (c.hidden = !c.classList.contains('on')), 400); }, 3200);
+  }
+  window.__glowmix.name = lookName(n); window.__glowmix.tags = tags;
+}
+
 // ---------- visualizer ----------
 const canvas = $('c');
 let audioCtx = null, viz = null, lastSwitch = 0, started = false;
@@ -80,7 +114,7 @@ function show(name, blend = BLEND, record = true) {
   current = name; lastSwitch = performance.now();
   (window.__glowmix.log = window.__glowmix.log || []).push((record ? 'show ' : 'hist ') + name.slice(0, 20));
   if (record) { history = history.slice(0, histPos + 1); history.push(name); if (history.length > 200) history.shift(); histPos = history.length - 1; }
-  $('preset-name').textContent = name;
+  describe(name, blend > 0);
   updateFav();
   store.set('last', name);
   window.__glowmix.preset = name;
@@ -160,7 +194,7 @@ function frame(t) {
 // ---------- UI ----------
 let uiTimer = 0;
 function showUI(ms = UI_HIDE_MS) {
-  $('ui').hidden = false; $('ui').classList.add('on');
+  $('ui').hidden = false; $('ui').classList.add('on'); $('caption').classList.remove('on'); $('caption').hidden = true;
   clearTimeout(uiTimer);
   uiTimer = setTimeout(hideUI, ms);
 }
@@ -289,6 +323,8 @@ function renderChips() {
 }
 $('s-gain').value = settings.gain;
 $('s-gain').oninput = () => { settings.gain = +$('s-gain').value; store.set('gain', settings.gain); if (gainNode) gainNode.gain.value = settings.gain; };
+$('s-captions').checked = settings.captions;
+$('s-captions').onchange = () => { settings.captions = $('s-captions').checked; store.set('captions', settings.captions); };
 $('s-titles').checked = settings.titles;
 $('s-titles').onchange = () => { settings.titles = $('s-titles').checked; store.set('titles', settings.titles); refreshTitlesHint(); };
 $('s-unhide').onclick = () => { hidden.clear(); store.set('hidden', []); counts(); toast('All presets are back'); };

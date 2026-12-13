@@ -34,6 +34,9 @@
   </div>
 </div>
 
+<!-- The look's name, briefly, whenever it changes -->
+<div id="caption" class="caption" hidden></div>
+
 <!-- Toast -->
 <div id="toast" class="toast" hidden></div>
 
@@ -42,7 +45,8 @@
   <div class="top">
     <div class="names">
       <div id="track-name" class="track-name"></div>
-      <div class="preset-name"><span class="tag">look</span> <span id="preset-name"></span></div>
+      <div id="preset-name" class="preset-name"></div>
+      <div id="reacts" class="reacts"></div>
     </div>
     <div class="corner">
       <button id="b-full" title="Full screen (Enter)" class="desktop-only"><i>⛶</i><b>Full screen</b></button>
@@ -77,6 +81,7 @@
 
   <h3>Picture</h3>
   <div class="field"><div class="label">Detail</div><div class="chips" id="s-quality"></div></div>
+  <label class="field check"><span class="label">Show each look's name when it changes</span><input id="s-captions" type="checkbox"></label>
   <label class="field check"><span class="label">Show the song name when a track starts</span><input id="s-titles" type="checkbox"></label>
   <p class="hint" id="titles-hint" hidden></p>
 

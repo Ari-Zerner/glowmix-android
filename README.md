@@ -24,3 +24,10 @@ store (`app-download`) and deploys that commit's `web/` plus the signed APK to V
 - **While broken:** the page shows a plain message if WebGL 2 is missing; with no audio it keeps animating and says
   "No sound yet".
 - **Restore:** rerun `./publish.sh RUN_ID` for any green run; Vercel can also roll back to a previous deployment.
+
+## Look names (`tools/looks/`)
+Every preset has a plain name for what you see and tags for what in the music moves it (`web/looks.json`, built by
+`node tools/looks/build.js`). `analyze.js` follows bass/mid/treble through each preset's equations to the motion they
+drive (zoom, spin, shapes, colour…) into `reacts.json`; `render.py` (+ `sheets.py`) renders two thumbnails per preset
+offline with synthetic music into contact sheets, from which the names in `names.tsv` were given by eye. A preset
+missing from `names.tsv` falls back to its original title. New presets: render, name with `add.py`, rebuild.
