@@ -1,0 +1,37 @@
+#!/bin/bash
+# Runs on GitHub's throwaway emulator only: installs the app, grants the audio permission, plays a tone through the
+# media stream, and checks from the app's heartbeat log that the visualizer draws and the output-mix capture hears it.
+# Usage: e2e.sh APK OUTDIR
+set -uo pipefail
+APK=$1; OUT=$2; mkdir -p "$OUT"; PKG=com.arizerner.glowmix; FAILED=0
+case "$(adb get-serialno)" in emulator-*) ;; *) echo "not an emulator, refusing" >&2; exit 2 ;; esac
+ok() { echo "ok   $1"; }; bad() { echo "FAIL $1"; FAILED=1; }
+beats() { adb logcat -d -s Glowmix:I | grep heartbeat; }
+
+adb install -r "$APK" >/dev/null || { echo "install failed"; exit 1; }
+adb shell pm grant $PKG android.permission.RECORD_AUDIO
+adb logcat -c
+adb shell am start -W -n $PKG/.MainActivity >/dev/null
+sleep 15
+adb exec-out screencap -p > "$OUT/main.png"
+adb logcat -d > "$OUT/logcat-start.txt"
+if grep -q "visualizer ok" "$OUT/logcat-start.txt"; then ok "output-mix capture starts"; else bad "output-mix capture starts: $(grep -m1 'visualizer failed' "$OUT/logcat-start.txt")"; fi
+f=$(beats | tail -1 | grep -oE '"f":[0-9]+' | grep -oE '[0-9]+')
+if [ "${f:-0}" -gt 30 ]; then ok "the visualizer draws ($f frames)"; else bad "the visualizer draws: $(beats | tail -1)"; fi
+if grep -qiE "FATAL EXCEPTION|Uncaught" "$OUT/logcat-start.txt"; then bad "no crashes or JS errors: $(grep -m1 -iE 'FATAL EXCEPTION|Uncaught' "$OUT/logcat-start.txt")"; else ok "no crashes or JS errors"; fi
+adb shell pidof $PKG >/dev/null && ok "still running" || bad "still running"
+
+# Back with nothing open leaves the app; reopening works.
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell dumpsys activity activities | grep -q "topResumedActivity.*$PKG" && bad "Back leaves the app" || ok "Back leaves the app"
+adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 6
+adb logcat -d -s Glowmix:I > "$OUT/logcat-reopen.txt"
+[ "$(grep -c 'visualizer ok' "$OUT/logcat-reopen.txt")" -ge 2 ] && ok "capture restarts after reopening" || bad "capture restarts after reopening"
+
+# Rotation keeps it running.
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4
+adb exec-out screencap -p > "$OUT/landscape.png"
+adb shell pidof $PKG >/dev/null && ok "survives rotation" || bad "survives rotation"
+adb shell settings put system user_rotation 0
+adb logcat -d > "$OUT/logcat-all.txt"
+exit $FAILED

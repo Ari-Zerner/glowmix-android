@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="A Milkdrop-style music visualizer that reacts to whatever you're playing.">
+<meta property="og:title" content="Glowmix">
+<meta property="og:description" content="A Milkdrop-style music visualizer that reacts to whatever you're playing.">
+<title>Glowmix</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- Start screen (browser only: needs a click to get audio) -->
+<div id="start" class="screen" hidden>
+  <div class="card">
+    <img src="icon.svg" alt="" class="logo">
+    <h1>Glowmix</h1>
+    <p class="lede">A Milkdrop-style visualizer that dances to whatever you're playing.</p>
+    <button id="src-tab" class="big">🎵 Listen to a tab or your computer</button>
+    <p class="hint" id="tab-hint">Pick the tab playing music (e.g. open.spotify.com) and keep <b>Share audio</b> switched on.</p>
+    <button id="src-mic" class="big alt">🎤 Use the microphone</button>
+    <p class="hint">For music playing anywhere else: a speaker, another device, the Spotify app.</p>
+    <button id="src-demo" class="link">Just show me (no audio)</button>
+    <p class="err" id="start-err" hidden></p>
+  </div>
+</div>
+
+<!-- Track / preset toast -->
+<div id="toast" class="toast" hidden></div>
+
+<!-- Controls overlay -->
+<div id="ui" class="ui" hidden>
+  <div class="top">
+    <div class="names">
+      <div id="preset-name" class="preset-name"></div>
+      <div id="track-name" class="track-name"></div>
+    </div>
+  </div>
+  <div class="bottom">
+    <button id="b-prev" title="Previous (←)" aria-label="Previous preset">⏮</button>
+    <button id="b-fav" title="Favourite (F)" aria-label="Favourite">♡</button>
+    <button id="b-cycle" title="Auto-change (C)" aria-label="Auto-change presets">🔁</button>
+    <button id="b-hide" title="Never show this one (X)" aria-label="Hide this preset">👎</button>
+    <button id="b-next" title="Next (→)" aria-label="Next preset">⏭</button>
+    <button id="b-full" title="Full screen (Enter)" aria-label="Full screen" class="desktop-only">⛶</button>
+    <button id="b-menu" title="Settings (S)" aria-label="Settings">⚙️</button>
+  </div>
+</div>
+
+<!-- Settings sheet -->
+<div id="sheet-bg" class="sheet-bg" hidden></div>
+<div id="sheet" class="sheet" hidden role="dialog" aria-label="Settings">
+  <div class="sheet-head"><h2>Settings</h2><button id="sheet-close" class="x" aria-label="Close">✕</button></div>
+
+  <label class="row">Change preset every
+    <select id="s-interval">
+      <option value="10">10 s</option><option value="20">20 s</option><option value="30">30 s</option>
+      <option value="60">1 min</option><option value="0">Never</option>
+    </select>
+  </label>
+  <label class="row">Presets
+    <select id="s-pack">
+      <option value="best">Best of (245)</option>
+      <option value="all">Everything (367)</option>
+      <option value="fav">Favourites only</option>
+    </select>
+  </label>
+  <label class="row">Quality
+    <select id="s-quality">
+      <option value="low">Battery saver</option><option value="mid">Balanced</option><option value="high">Sharp</option>
+    </select>
+  </label>
+  <label class="row">Sensitivity
+    <input id="s-gain" type="range" min="0.25" max="4" step="0.05">
+  </label>
+  <label class="row check">Show song titles <input id="s-titles" type="checkbox"></label>
+  <p class="hint" id="titles-hint" hidden></p>
+
+  <div class="row" id="src-row">Listening to <span id="src-name"></span> <button id="s-source" class="small">Change</button></div>
+  <div class="row" id="android-src" hidden>Sound from
+    <select id="s-asource"><option value="phone">Phone audio</option><option value="mic">Microphone</option></select>
+  </div>
+
+  <div class="row"><span><span id="fav-count">0</span> favourites · <span id="hidden-count">0</span> hidden</span>
+    <button id="s-unhide" class="small">Unhide all</button></div>
+
+  <p class="hint keys desktop-only">Keys: ← → presets · F favourite · X hide · C auto-change · Enter full screen · S settings · H hide controls</p>
+  <p class="hint">Glowmix runs on <a href="https://github.com/jberg/butterchurn" target="_blank" rel="noopener">Butterchurn</a>, a WebGL take on Milkdrop. <a href="#" id="share-link">Share Glowmix</a></p>
+</div>
+
+<script src="vendor/butterchurn.min.js"></script>
+<script src="vendor/butterchurnPresets.min.js"></script>
+<script src="vendor/butterchurnPresetsExtra.min.js"></script>
+<script src="vendor/butterchurnPresetsExtra2.min.js" defer></script>
+<script src="app.js"></script>
+</body>
+</html>
