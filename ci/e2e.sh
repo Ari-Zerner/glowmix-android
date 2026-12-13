@@ -9,13 +9,17 @@ ok() { echo "ok   $1"; }; bad() { echo "FAIL $1"; FAILED=1; }
 beats() { adb logcat -d -s Glowmix:I | grep heartbeat; }
 num() { beats | tail -1 | grep -oE "$1"'[\\"]*:[0-9]+' | grep -oE '[0-9]+$'; }   # a field of the latest heartbeat
 
+# A freshly booted emulator churns for a while (Play services restarting can take foreground apps with it): let it settle.
+sleep 45
 adb install -r "$APK" >/dev/null || { echo "install failed"; exit 1; }
 adb shell pm grant $PKG android.permission.RECORD_AUDIO
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity >/dev/null
 # The emulator draws WebGL in software, so give it up to 90 s to load and settle.
-for ((k = 0; k < 18; k++)); do sleep 5; f=$(num f); [ "${f:-0}" -gt 30 ] && break; done
+for ((k = 0; k < 18; k++)); do sleep 5
+    adb shell pidof $PKG >/dev/null || { echo "(app was killed while loading; relaunching)"; adb shell am start -W -n $PKG/.MainActivity >/dev/null; }
+    f=$(num f); [ "${f:-0}" -gt 30 ] && break; done
 adb exec-out screencap -p > "$OUT/main.png"
 adb logcat -d > "$OUT/logcat-start.txt"
 if grep -q "visualizer ok" "$OUT/logcat-start.txt"; then ok "output-mix capture starts"; else bad "output-mix capture starts: $(grep -m1 'visualizer failed' "$OUT/logcat-start.txt")"; fi
