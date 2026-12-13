@@ -133,7 +133,7 @@ class MainActivity : Activity() {
         override fun run() {
             if (!pageReady) Log.i(OutputAudio.TAG, "heartbeat page not loaded yet")
             else web.evaluateJavascript("JSON.stringify({f: window.__glowmix && __glowmix.frames, e: window.__glowmix && __glowmix.energy})") {
-                Log.i(OutputAudio.TAG, "heartbeat $it viz=${if (audio.error == null) "ok" else audio.error}")
+                Log.i(OutputAudio.TAG, "heartbeat $it viz=${if (audio.error == null) "ok" else audio.error} peak=${audio.peak()}")
             }
             main.postDelayed(this, 5000)
         }

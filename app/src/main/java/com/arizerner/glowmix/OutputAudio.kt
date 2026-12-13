@@ -37,6 +37,9 @@ class OutputAudio {
         viz = null
     }
 
+    /** Peak distance from silence in the latest waveform (0-128), for the heartbeat log. */
+    @Synchronized fun peak(): Int { var p = 0; for (b in buf) p = maxOf(p, kotlin.math.abs((b.toInt() and 0xff) - 128)); return p }
+
     /** The latest waveform as base64, or "" when there's no capture. */
     @Synchronized fun waveformB64(): String {
         val v = viz ?: return ""

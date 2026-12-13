@@ -34,6 +34,7 @@ adb shell am broadcast -n $PKG/.ToneReceiver --ei secs 30 >/dev/null
 e=0; for ((k = 0; k < 6; k++)); do sleep 5; e=$(num e); [ "${e:-0}" -gt 40 ] && break; done
 if [ "${e:-0}" -gt 40 ]; then ok "hears music playing (energy $e)"; else bad "hears music playing: $(beats | tail -1)"; fi
 adb exec-out screencap -p > "$OUT/music.png"
+adb logcat -d -s Glowmix:I | grep -E "tone|heartbeat" | tail -8
 
 # Back with nothing open leaves the app; reopening works.
 adb shell input keyevent KEYCODE_BACK; sleep 2
