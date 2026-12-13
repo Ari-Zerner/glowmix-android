@@ -77,8 +77,7 @@ def browser_mode(b, url):
     p.reload(); p.click('#src-demo'); wait_frames(p)
     check('browser: settings survive reload', p.evaluate("document.getElementById('s-pack').value") == 'fav')
     check('browser: last preset restored', p.evaluate('window.__glowmix.preset') == cur)
-    p.click('#b-menu') if p.is_visible('#b-menu') else (p.mouse.move(10, 10), p.click('#b-menu'))
-    p.click('#s-unhide'); check('browser: unhide all', p.evaluate("JSON.parse(localStorage.getItem('glowmix.hidden'))") == [])
+    p.keyboard.press('s'); p.click('#s-unhide'); check('browser: unhide all', p.evaluate("JSON.parse(localStorage.getItem('glowmix.hidden'))") == [])
     check('browser: no page errors', not errs, '; '.join(errs))
     ctx.close()
 
@@ -128,11 +127,12 @@ def android_mode(b, url):
 def main():
     srv, url = serve()
     with sync_playwright() as pw:
-        b = pw.chromium.launch(args=ARGS)
         for t in (browser_mode, android_mode):
+            # A fresh browser per mode: a failed mode's WebGL loop must not slow the next one down.
+            b = pw.chromium.launch(args=ARGS)
             try: t(b, url)
             except Exception as e: check(t.__name__ + ' ran', False, repr(e)[:300])
-        b.close()
+            finally: b.close()
     srv.shutdown()
     print(f'{len(fails)} failed' if fails else 'all passed')
     sys.exit(1 if fails else 0)
