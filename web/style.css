@@ -25,16 +25,30 @@ h1 { margin: 10px 0 4px; font-size: 30px; letter-spacing: .5px; }
 
 .ui { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; }
 .ui.on { opacity: 1; }
-.ui .top { position: absolute; top: 0; left: 0; right: 0; padding: max(14px, env(safe-area-inset-top)) 18px 40px;
-  background: linear-gradient(rgba(0,0,0,.65), transparent); }
-.preset-name { font-size: 14px; opacity: .85; text-shadow: 0 1px 3px #000; }
-.track-name { font-size: 18px; font-weight: 600; text-shadow: 0 1px 3px #000; margin-top: 2px; }
-.ui .bottom { position: absolute; bottom: 0; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;
-  padding: 40px 12px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.65)); pointer-events: auto; }
-.ui .bottom button { width: 52px; height: 52px; border-radius: 50%; border: 0; font-size: 22px; background: rgba(255,255,255,.14);
-  backdrop-filter: blur(8px); }
-.ui .bottom button.lit { background: rgba(255,60,172,.55); }
-.ui .bottom button:active { transform: scale(.94); }
+.ui .top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: max(14px, env(safe-area-inset-top)) 14px 46px 18px;
+  background: linear-gradient(rgba(0,0,0,.7), transparent); }
+.track-name { font-size: 20px; font-weight: 700; text-shadow: 0 1px 4px #000; }
+.track-name:empty { display: none; }
+.preset-name { font-size: 13px; opacity: .85; text-shadow: 0 1px 3px #000; margin-top: 4px; }
+.preset-name .tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .5px;
+  text-transform: uppercase; background: linear-gradient(135deg, #ff3cac, #784ba0); margin-right: 4px; }
+.ui .edge { position: absolute; top: 50%; transform: translateY(-50%); width: 56px; height: 120px; border: 0; pointer-events: auto;
+  font-size: 54px; line-height: 1; color: #fff; background: rgba(0,0,0,.22); backdrop-filter: blur(6px); text-shadow: 0 2px 8px #000; }
+.ui .edge.left { left: 0; border-radius: 0 28px 28px 0; }
+.ui .edge.right { right: 0; border-radius: 28px 0 0 28px; }
+.ui .bottom { position: absolute; bottom: 0; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap;
+  padding: 46px 8px max(14px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.75)); pointer-events: auto; }
+.ui .corner { display: flex; gap: 6px; pointer-events: auto; flex-shrink: 0; }
+.ui .names { min-width: 0; }
+.ui .bottom button, .ui .corner button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 62px; padding: 8px 6px 7px;
+  border: 0; border-radius: 18px; background: rgba(255,255,255,.13); backdrop-filter: blur(8px); transition: transform .1s, background .2s; }
+.ui .corner button i, .ui .bottom button i { font-style: normal; font-size: 22px; line-height: 1.1; }
+.ui .corner button b, .ui .bottom button b { font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.ui .bottom button.lit { background: linear-gradient(135deg, rgba(255,60,172,.85), rgba(120,75,160,.85)); }
+.ui .bottom button:active, .ui .corner button:active { transform: scale(.93); }
+.ui .edge:active { transform: translateY(-50%) scale(.93); }
+@media (max-width: 380px) { .ui .bottom button { min-width: 52px; } .ui .corner button b, .ui .bottom button b { font-size: 10.5px; } }
 
 .toast { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); padding: 10px 18px; border-radius: 999px;
   background: rgba(0,0,0,.6); backdrop-filter: blur(8px); font-size: 15px; opacity: 0; transition: opacity .25s; pointer-events: none;
@@ -49,10 +63,20 @@ h1 { margin: 10px 0 4px; font-size: 30px; letter-spacing: .5px; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; }
 .sheet h2 { font-size: 20px; margin: 12px 0; }
 .x { background: none; border: 0; font-size: 20px; padding: 8px; opacity: .8; }
-.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
-.row select, .row input[type=range] { min-width: 150px; }
-select { font: inherit; color: inherit; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.15); border-radius: 10px; padding: 7px 10px; }
-select option { background: #1c1430; }
+.sheet h3 { margin: 18px 0 4px; font-size: 13px; letter-spacing: 1.2px; text-transform: uppercase; opacity: .6; }
+.field { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 0;
+  border-bottom: 1px solid rgba(255,255,255,.08); }
+.field .label { font-weight: 600; }
+.field.check { cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; width: 100%; }
+.chip { border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); border-radius: 999px; padding: 8px 14px;
+  font-size: 14.5px; transition: background .15s, transform .1s; }
+.chip:active { transform: scale(.95); }
+.chip.on { border-color: transparent; color: #fff; font-weight: 700; background: linear-gradient(135deg, #ff3cac, #784ba0 60%, #2b86c5);
+  box-shadow: 0 3px 14px rgba(255,60,172,.35); }
+.slider { display: flex; align-items: center; gap: 10px; width: 100%; font-size: 13px; opacity: .9; }
+.slider input { flex: 1; }
+.foot { margin-top: 18px; }
 input[type=checkbox] { width: 22px; height: 22px; accent-color: #ff3cac; }
 input[type=range] { accent-color: #ff3cac; }
 .small { background: rgba(255,255,255,.12); border: 0; border-radius: 10px; padding: 7px 12px; font-size: 14px; }
@@ -62,6 +86,7 @@ input[type=range] { accent-color: #ff3cac; }
   .big.alt, .small { background: rgba(0,0,0,.08); }
   select { background: rgba(0,0,0,.05); border-color: rgba(0,0,0,.15); }
   select option { background: #fff; }
-  .row { border-color: rgba(0,0,0,.08); }
+  .field { border-color: rgba(0,0,0,.08); }
+  .chip { border-color: rgba(0,0,0,.15); background: rgba(0,0,0,.04); }
   a { color: #c4168f; }
 }

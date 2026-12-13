@@ -34,25 +34,29 @@
   </div>
 </div>
 
-<!-- Track / preset toast -->
+<!-- Toast -->
 <div id="toast" class="toast" hidden></div>
 
 <!-- Controls overlay -->
 <div id="ui" class="ui" hidden>
   <div class="top">
     <div class="names">
-      <div id="preset-name" class="preset-name"></div>
       <div id="track-name" class="track-name"></div>
+      <div class="preset-name"><span class="tag">look</span> <span id="preset-name"></span></div>
+    </div>
+    <div class="corner">
+      <button id="b-full" title="Full screen (Enter)" class="desktop-only"><i>⛶</i><b>Full screen</b></button>
+      <button id="b-menu" title="Settings (S)"><i>⚙️</i><b>Settings</b></button>
     </div>
   </div>
+  <button id="e-prev" class="edge left" aria-label="Last look">‹</button>
+  <button id="e-next" class="edge right" aria-label="New look">›</button>
   <div class="bottom">
-    <button id="b-prev" title="Previous (←)" aria-label="Previous preset">⏮</button>
-    <button id="b-fav" title="Favourite (F)" aria-label="Favourite">♡</button>
-    <button id="b-cycle" title="Auto-change (C)" aria-label="Auto-change presets">🔁</button>
-    <button id="b-hide" title="Never show this one (X)" aria-label="Hide this preset">👎</button>
-    <button id="b-next" title="Next (→)" aria-label="Next preset">⏭</button>
-    <button id="b-full" title="Full screen (Enter)" aria-label="Full screen" class="desktop-only">⛶</button>
-    <button id="b-menu" title="Settings (S)" aria-label="Settings">⚙️</button>
+    <button id="b-prev" title="Last look (←)"><i>◀</i><b>Back</b></button>
+    <button id="b-fav" title="Love this look (F)"><i>♡</i><b>Love it</b></button>
+    <button id="b-cycle" title="Hold this look or keep changing (C)"><i>⏸</i><b>Hold</b></button>
+    <button id="b-hide" title="Never show this look again (X)"><i>🚫</i><b>Never again</b></button>
+    <button id="b-next" title="New look (→)"><i>▶</i><b>Next</b></button>
   </div>
 </div>
 
@@ -61,40 +65,27 @@
 <div id="sheet" class="sheet" hidden role="dialog" aria-label="Settings">
   <div class="sheet-head"><h2>Settings</h2><button id="sheet-close" class="x" aria-label="Close">✕</button></div>
 
-  <label class="row">Change preset every
-    <select id="s-interval">
-      <option value="10">10 s</option><option value="20">20 s</option><option value="30">30 s</option>
-      <option value="60">1 min</option><option value="0">Never</option>
-    </select>
-  </label>
-  <label class="row">Presets
-    <select id="s-pack">
-      <option value="best">Best of (245)</option>
-      <option value="all">Everything (367)</option>
-      <option value="fav">Favourites only</option>
-    </select>
-  </label>
-  <label class="row">Quality
-    <select id="s-quality">
-      <option value="low">Battery saver</option><option value="mid">Balanced</option><option value="high">Sharp</option>
-    </select>
-  </label>
-  <label class="row">Sensitivity
-    <input id="s-gain" type="range" min="0.25" max="4" step="0.05">
-  </label>
-  <label class="row check">Show song titles <input id="s-titles" type="checkbox"></label>
+  <h3>Changing looks</h3>
+  <div class="field"><div class="label">New look every</div><div class="chips" id="s-interval"></div></div>
+  <div class="field"><div class="label">Pick looks from</div><div class="chips" id="s-pack"></div></div>
+
+  <h3>Sound</h3>
+  <div class="field" id="android-src" hidden><div class="label">Listen to</div><div class="chips" id="s-asource"></div></div>
+  <div class="field" id="src-row"><div class="label">Listening to <b id="src-name"></b></div><button id="s-source" class="small">Change</button></div>
+  <div class="field"><div class="label">How much it reacts</div>
+    <div class="slider"><span>Gentle</span><input id="s-gain" type="range" min="0.25" max="4" step="0.05" aria-label="How much it reacts"><span>Wild</span></div></div>
+
+  <h3>Picture</h3>
+  <div class="field"><div class="label">Detail</div><div class="chips" id="s-quality"></div></div>
+  <label class="field check"><span class="label">Show the song name when a track starts</span><input id="s-titles" type="checkbox"></label>
   <p class="hint" id="titles-hint" hidden></p>
 
-  <div class="row" id="src-row">Listening to <span id="src-name"></span> <button id="s-source" class="small">Change</button></div>
-  <div class="row" id="android-src" hidden>Sound from
-    <select id="s-asource"><option value="phone">Phone audio</option><option value="mic">Microphone</option></select>
-  </div>
+  <h3>Your looks</h3>
+  <div class="field"><div class="label"><span id="fav-count">0</span> loved · <span id="hidden-count">0</span> hidden</div>
+    <button id="s-unhide" class="small">Bring back hidden</button></div>
 
-  <div class="row"><span><span id="fav-count">0</span> favourites · <span id="hidden-count">0</span> hidden</span>
-    <button id="s-unhide" class="small">Unhide all</button></div>
-
-  <p class="hint keys desktop-only">Keys: ← → presets · F favourite · X hide · C auto-change · Enter full screen · S settings · H hide controls</p>
-  <p class="hint">Glowmix runs on <a href="https://github.com/jberg/butterchurn" target="_blank" rel="noopener">Butterchurn</a>, a WebGL take on Milkdrop. <a href="#" id="share-link">Share Glowmix</a></p>
+  <p class="hint keys desktop-only">Keys: ← → change look · F love · X never again · C hold · Enter full screen · S settings · H hide buttons</p>
+  <p class="hint foot"><a href="#" id="share-link">Share Glowmix with a friend</a> · made with <a href="https://github.com/jberg/butterchurn" target="_blank" rel="noopener">Butterchurn</a>, a WebGL take on Winamp's Milkdrop</p>
 </div>
 
 <script src="vendor/butterchurn.min.js"></script>

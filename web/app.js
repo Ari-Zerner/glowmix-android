@@ -78,6 +78,7 @@ function show(name, blend = BLEND, record = true) {
   if (!viz || !allPresets[name]) return;
   viz.loadPreset(allPresets[name], blend);
   current = name; lastSwitch = performance.now();
+  (window.__glowmix.log = window.__glowmix.log || []).push((record ? 'show ' : 'hist ') + name.slice(0, 20));
   if (record) { history = history.slice(0, histPos + 1); history.push(name); if (history.length > 200) history.shift(); histPos = history.length - 1; }
   $('preset-name').textContent = name;
   updateFav();
@@ -158,10 +159,10 @@ function frame(t) {
 
 // ---------- UI ----------
 let uiTimer = 0;
-function showUI() {
+function showUI(ms = UI_HIDE_MS) {
   $('ui').hidden = false; $('ui').classList.add('on');
   clearTimeout(uiTimer);
-  uiTimer = setTimeout(hideUI, UI_HIDE_MS);
+  uiTimer = setTimeout(hideUI, ms);
 }
 function hideUI() { if (!$('sheet').hidden) return; $('ui').classList.remove('on'); setTimeout(() => { if (!$('ui').classList.contains('on')) $('ui').hidden = true; }, 300); }
 let toastTimer = 0;
@@ -169,25 +170,27 @@ function toast(msg, ms = 3000) {
   const el = $('toast'); el.textContent = msg; el.hidden = false; el.classList.add('on');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.classList.remove('on'); setTimeout(() => (el.hidden = !el.classList.contains('on')), 300); }, ms);
 }
-function updateFav() { const f = favs.has(current); $('b-fav').textContent = f ? '♥' : '♡'; $('b-fav').classList.toggle('lit', f); }
-function updateCycle() { $('b-cycle').classList.toggle('lit', settings.interval > 0); $('b-cycle').textContent = settings.interval > 0 ? '🔁' : '🔂'; }
-function counts() { $('fav-count').textContent = favs.size; $('hidden-count').textContent = hidden.size; }
+function setBtn(id, icon, label) { const b = $(id); b.querySelector('i').textContent = icon; b.querySelector('b').textContent = label; }
+function updateFav() { const f = favs.has(current); setBtn('b-fav', f ? '♥' : '♡', f ? 'Loved' : 'Love it'); $('b-fav').classList.toggle('lit', f); }
+// While looks change by themselves the button offers to hold this one; while held it offers to start changing again.
+function updateCycle() { const on = settings.interval > 0; setBtn('b-cycle', on ? '⏸' : '▶️', on ? 'Hold' : 'Keep changing'); $('b-cycle').classList.toggle('lit', !on); }
+function counts() { $('fav-count').textContent = favs.size; $('hidden-count').textContent = hidden.size; renderChips(); }
 
 function toggleFav() {
   if (!current) return;
-  if (favs.has(current)) { favs.delete(current); toast('Removed from favourites'); } else { favs.add(current); toast('♥ Saved to favourites'); }
+  if (favs.has(current)) { favs.delete(current); toast('No longer loved'); } else { favs.add(current); toast('♥ Loved. Find your loved looks in Settings'); }
   store.set('favs', [...favs]); updateFav(); counts();
 }
 function hideCurrent() {
   if (!current) return;
   hidden.add(current); store.set('hidden', [...hidden]); counts();
-  toast("Won't show that one again"); next();
+  toast("🚫 Gone. You won't see that look again"); next();
 }
 let lastInterval = settings.interval || 20;
 function toggleCycle() {
-  if (settings.interval > 0) { lastInterval = settings.interval; settings.interval = 0; toast('Staying on this preset'); }
-  else { settings.interval = lastInterval || 20; lastSwitch = performance.now(); toast(`Changing every ${settings.interval} s`); }
-  store.set('interval', settings.interval); $('s-interval').value = String(settings.interval); updateCycle();
+  if (settings.interval > 0) { lastInterval = settings.interval; settings.interval = 0; toast('⏸ Holding this look until you swipe'); }
+  else { settings.interval = lastInterval || 20; lastSwitch = performance.now(); toast(`▶️ New look every ${label(INTERVALS, settings.interval)}`); }
+  store.set('interval', settings.interval); updateCycle(); renderChips();
 }
 
 function openSheet() { $('sheet').hidden = false; $('sheet-bg').hidden = false; clearTimeout(uiTimer); counts(); refreshTitlesHint(); }
@@ -234,6 +237,8 @@ document.addEventListener('mousemove', () => { if (!ANDROID && started && $('she
 $('ui').addEventListener('pointerdown', () => showUI());
 
 $('b-next').onclick = () => { next(); showUI(); };
+$('e-next').onclick = () => { next(); showUI(); };
+$('e-prev').onclick = () => { prev(); showUI(); };
 $('b-prev').onclick = () => { prev(); showUI(); };
 $('b-fav').onclick = () => { toggleFav(); showUI(); };
 $('b-hide').onclick = () => { hideCurrent(); showUI(); };
@@ -245,7 +250,7 @@ $('sheet-bg').onclick = closeSheet;
 function toggleFull() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
 
 document.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT' || !started) return;
+  if (e.target.tagName === 'INPUT' || !started) return;
   const k = e.key;
   if (k === 'ArrowRight' || k === ' ') { next(); e.preventDefault(); }
   else if (k === 'ArrowLeft') prev();
@@ -258,15 +263,30 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'Escape' && !$('sheet').hidden) closeSheet();
 });
 
-// Settings controls
-function bindSelect(id, key, after) {
-  const el = $(id); el.value = String(settings[key]);
-  el.onchange = () => { settings[key] = isNaN(+el.value) || el.value === '' ? el.value : +el.value; store.set(key, settings[key]); after && after(); };
+// Settings controls: tappable chips, each saying in words what it does.
+const INTERVALS = [[10, '10 s'], [20, '20 s'], [30, '30 s'], [60, '1 min'], [0, 'Only when I swipe']];
+const label = (opts, v) => (opts.find((o) => o[0] === v) || [v, String(v)])[1];
+const CHIPS = {
+  's-interval': { key: 'interval', opts: () => INTERVALS,
+    after: () => { lastSwitch = performance.now(); if (settings.interval) lastInterval = settings.interval; updateCycle(); } },
+  's-pack': { key: 'pack', opts: () => [['best', `Crowd favourites (${bestNames.length})`], ['all', `All of them (${Object.keys(allPresets).length})`], ['fav', `Just my loved ones (${favs.size})`]],
+    after: () => { bag = []; if (settings.pack === 'fav' && !favs.size) toast('Nothing loved yet: tap ♡ Love it on looks you like'); next(); } },
+  's-quality': { key: 'quality', opts: () => [['low', 'Smooth · saves battery'], ['mid', 'Balanced'], ['high', 'Crisp']], after: size },
+  's-asource': { key: 'asource', opts: () => [['phone', 'What my phone plays'], ['mic', 'The microphone (music in the room)']], after: applyAndroidSource },
+};
+function renderChips() {
+  for (const [id, c] of Object.entries(CHIPS)) {
+    const box = $(id); if (!box) continue;
+    box.innerHTML = '';
+    for (const [v, text] of c.opts()) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip' + (settings[c.key] === v ? ' on' : ''); b.textContent = text; b.dataset.value = v;
+      b.setAttribute('aria-pressed', settings[c.key] === v);
+      b.onclick = () => { if (settings[c.key] === v) return; settings[c.key] = v; store.set(c.key, v); renderChips(); c.after && c.after(); };
+      box.appendChild(b);
+    }
+  }
 }
-bindSelect('s-interval', 'interval', () => { lastSwitch = performance.now(); if (settings.interval) lastInterval = settings.interval; updateCycle(); });
-bindSelect('s-pack', 'pack', () => { bag = []; if (settings.pack === 'fav' && !favs.size) toast('No favourites yet: tap ♡ on ones you like'); next(); });
-bindSelect('s-quality', 'quality', size);
-bindSelect('s-asource', 'asource', applyAndroidSource);
 $('s-gain').value = settings.gain;
 $('s-gain').oninput = () => { settings.gain = +$('s-gain').value; store.set('gain', settings.gain); if (gainNode) gainNode.gain.value = settings.gain; };
 $('s-titles').checked = settings.titles;
@@ -285,7 +305,7 @@ async function applyAndroidSource() {
   if (!ANDROID) return;
   if (settings.asource === 'mic') {
     try { await useMic(); toast('Listening through the microphone'); }
-    catch (e) { log('mic failed', e); toast("Couldn't open the microphone"); settings.asource = 'phone'; store.set('asource', 'phone'); $('s-asource').value = 'phone'; }
+    catch (e) { log('mic failed', e); toast("Couldn't open the microphone"); settings.asource = 'phone'; store.set('asource', 'phone'); renderChips(); }
   } else { disconnectStream(); }
 }
 
@@ -301,7 +321,8 @@ function openStart() {
 function begin() {
   $('start').hidden = true; started = true; quietSince = performance.now();
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-  showUI();
+  showUI(store.get('seen', false) ? UI_HIDE_MS : 8000);   // a longer first look at the buttons
+  store.set('seen', true);
 }
 async function pick(fn) {
   try { if (audioCtx.state === 'suspended') await audioCtx.resume(); await fn(); begin(); }
@@ -327,14 +348,14 @@ function init() {
   createViz();
   const last = store.get('last', null);
   show(last && allPresets[last] && !hidden.has(last) ? last : nextFromBag(), 0);
-  updateCycle(); counts();
+  updateCycle(); counts(); renderChips();
   $('src-row').hidden = ANDROID; $('android-src').hidden = !ANDROID;
   document.querySelectorAll('.desktop-only').forEach((el) => (el.hidden = ANDROID || /Android|iPhone|iPad/i.test(navigator.userAgent)));
   window.addEventListener('resize', size);
   // Extra2 loads deferred; fold it in once it arrives.
-  window.addEventListener('load', () => { const n = Object.keys(allPresets).length; loadPresetLibs(); log('presets', n, '->', Object.keys(allPresets).length); });
+  window.addEventListener('load', () => { const n = Object.keys(allPresets).length; loadPresetLibs(); renderChips(); log('presets', n, '->', Object.keys(allPresets).length); });
   requestAnimationFrame(frame);
-  if (ANDROID) { begin(); if (settings.asource === 'mic') applyAndroidSource(); setTimeout(() => toast('Tap for controls · swipe for the next look', 3500), 600); }
+  if (ANDROID) { begin(); if (settings.asource === 'mic') applyAndroidSource(); }
   else openStart();
 }
 init();

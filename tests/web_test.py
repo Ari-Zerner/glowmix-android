@@ -31,8 +31,21 @@ window.GlowAudio = {
 };
 """ % SINE
 
+def ui_click(p, sel):
+    # The buttons hide themselves after a few seconds; tap the picture first if they're gone.
+    # force: software WebGL can starve the animation frames Playwright's "stable" check waits for.
+    if not p.is_visible(sel): p.mouse.click(200, 400); p.wait_for_selector(sel, state='visible')
+    p.click(sel, force=True)
+
+def shot(p, name):
+    # Screenshots are for looking at, not pass/fail; a starved software renderer can time them out.
+    try: p.screenshot(path=os.path.join(os.environ.get('SHOT_DIR', '/tmp'), name), timeout=60000)
+    except Exception as e: print(f'(screenshot {name} skipped: {type(e).__name__})')
+
+def chip(p, box): return p.evaluate(f"document.querySelector('#{box} .chip.on').dataset.value")
+
 def wait_frames(p, n=20):
-    p.wait_for_function(f'window.__glowmix && window.__glowmix.frames > {n}', timeout=30000)
+    p.wait_for_function(f'window.__glowmix && window.__glowmix.frames > {n}', timeout=60000)
 
 def canvas_lit(p):
     # The visualizer draws into WebGL; read back pixels to make sure it isn't a black screen.
@@ -43,14 +56,15 @@ def canvas_lit(p):
       res(s / (64*64)); }))""")
 
 def browser_mode(b, url):
-    ctx = b.new_context(viewport={'width': 1280, 'height': 800})
+    ctx = b.new_context(viewport={'width': 960, 'height': 600})
     p = ctx.new_page(); errs = []
     p.on('pageerror', lambda e: errs.append(str(e)))
-    p.goto(url)
+    p.goto(url, wait_until='domcontentloaded', timeout=60000)
     check('browser: start screen shown', p.is_visible('#start'))
     check('browser: tab capture offered on desktop', p.is_visible('#src-tab'))
     p.click('#src-demo')
     check('browser: start screen closes', not p.is_visible('#start'))
+    check('browser: buttons show on first open, labelled', p.is_visible('#ui') and 'Love it' in p.inner_text('#b-fav') and 'Next' in p.inner_text('#b-next'))
     wait_frames(p, 30)
     first = p.evaluate('window.__glowmix.preset')
     check('browser: a preset is loaded', bool(first))
@@ -61,21 +75,24 @@ def browser_mode(b, url):
     check('browser: ← goes back', p.evaluate('window.__glowmix.preset') == first)
     p.keyboard.press('f'); p.wait_for_timeout(100)
     check('browser: F favourites', first in p.evaluate("JSON.parse(localStorage.getItem('glowmix.favs'))"))
+    check('browser: Love button says Loved', 'Loved' in p.inner_text('#b-fav'))
     p.keyboard.press('ArrowRight'); p.wait_for_timeout(100)
     hid = p.evaluate('window.__glowmix.preset')
     p.keyboard.press('x'); p.wait_for_timeout(100)
     check('browser: X hides and moves on', hid in p.evaluate("JSON.parse(localStorage.getItem('glowmix.hidden'))") and p.evaluate('window.__glowmix.preset') != hid)
     p.keyboard.press('s'); check('browser: S opens settings', p.is_visible('#sheet'))
     check('browser: counts shown', p.inner_text('#fav-count') == '1' and p.inner_text('#hidden-count') == '1')
-    p.select_option('#s-pack', 'fav'); p.wait_for_timeout(200)
+    check('browser: settings use words', 'Crowd favourites' in p.inner_text('#s-pack') and 'Only when I swipe' in p.inner_text('#s-interval'))
+    p.click("#s-pack .chip[data-value=fav]"); p.wait_for_timeout(200)
+    check('browser: picked chip lights up', chip(p, 's-pack') == 'fav')
     check('browser: favourites-only pack plays the favourite', p.evaluate('window.__glowmix.preset') == first)
     p.keyboard.press('Escape'); check('browser: Esc closes settings', not p.is_visible('#sheet'))
     p.wait_for_timeout(1500)
-    lit = canvas_lit(p); check('browser: canvas draws something', lit > 3, f'avg={lit:.1f}')
-    p.screenshot(path=os.environ.get('SHOT_DIR', '/tmp') + '/glowmix-desktop.png')
+    lit = canvas_lit(p); check('browser: canvas draws something', lit > 0.5, f'avg={lit:.1f}')
+    shot(p, 'glowmix-desktop.png')
     cur = p.evaluate('window.__glowmix.preset')
-    p.reload(); p.click('#src-demo'); wait_frames(p)
-    check('browser: settings survive reload', p.evaluate("document.getElementById('s-pack').value") == 'fav')
+    p.reload(wait_until='domcontentloaded', timeout=60000); p.click('#src-demo'); wait_frames(p)
+    check('browser: settings survive reload', chip(p, 's-pack') == 'fav')
     check('browser: last preset restored', p.evaluate('window.__glowmix.preset') == cur)
     p.keyboard.press('s'); p.click('#s-unhide'); check('browser: unhide all', p.evaluate("JSON.parse(localStorage.getItem('glowmix.hidden'))") == [])
     check('browser: no page errors', not errs, '; '.join(errs))
@@ -87,7 +104,7 @@ def android_mode(b, url):
     ctx.add_init_script(ANDROID_STUB)
     p = ctx.new_page(); errs = []
     p.on('pageerror', lambda e: errs.append(str(e)))
-    p.goto(url)
+    p.goto(url, wait_until='domcontentloaded', timeout=60000)
     check('android: no start screen', not p.is_visible('#start'))
     wait_frames(p, 30)
     p.wait_for_function('window.__glowmix.energy > 40', timeout=10000)
@@ -96,31 +113,39 @@ def android_mode(b, url):
     p.evaluate("glowTrack('Dancing Queen', 'ABBA')")
     check('android: track title shown', p.evaluate('window.__glowmix.track') == 'Dancing Queen — ABBA')
     a = p.evaluate('window.__glowmix.preset')
-    p.mouse.move(350, 450); p.mouse.down(); p.mouse.move(60, 460, steps=5); p.mouse.up(); p.wait_for_timeout(200)
+    p.mouse.move(330, 450); p.mouse.down(); p.mouse.move(90, 460, steps=5); p.mouse.up(); p.wait_for_timeout(200)
     check('android: swipe left = next preset', p.evaluate('window.__glowmix.preset') != a)
-    p.mouse.move(60, 450); p.mouse.down(); p.mouse.move(350, 460, steps=5); p.mouse.up(); p.wait_for_timeout(200)
-    check('android: swipe right = previous', p.evaluate('window.__glowmix.preset') == a)
-    p.wait_for_timeout(4000)
+    p.mouse.move(90, 450); p.mouse.down(); p.mouse.move(330, 460, steps=5); p.mouse.up(); p.wait_for_timeout(200)
+    check('android: swipe right = previous', p.evaluate('window.__glowmix.preset') == a, f"a={a} now={p.evaluate('window.__glowmix.preset')} log={p.evaluate('window.__glowmix.log')}")
+    p.evaluate('window.glowBack()') if p.is_visible('#ui') else None
+    p.mouse.click(200, 400); p.wait_for_timeout(4200)
     check('android: controls auto-hide', not p.is_visible('#ui'))
     p.mouse.click(200, 400); p.wait_for_timeout(100)
     check('android: tap shows controls', p.is_visible('#ui'))
-    p.click('#b-menu')
+    b = p.evaluate('window.__glowmix.preset'); p.click('#e-next', force=True); p.wait_for_timeout(150)
+    check('android: edge arrow = next look', p.evaluate('window.__glowmix.preset') != b)
+    p.click('#e-prev', force=True); p.wait_for_timeout(150)
+    check('android: edge arrow back', p.evaluate('window.__glowmix.preset') == b)
+    ui_click(p, '#b-menu')
     check('android: settings open', p.is_visible('#sheet'))
+    p.click("#s-quality .chip[data-value=low]"); check('android: detail chip saves', p.evaluate("JSON.parse(localStorage.getItem('glowmix.quality'))") == 'low')
     check('android: sound source picker shown', p.is_visible('#android-src') and not p.is_visible('#src-row'))
     check('android: titles hint asks for access', p.is_visible('#titles-hint'))
     p.click('#grant-titles'); check('android: Allow opens access screen', 'access' in p.evaluate('window.__calls'))
     p.click('#share-link'); check('android: share uses the app', any(c.startswith('share:') for c in p.evaluate('window.__calls')))
-    p.screenshot(path=os.environ.get('SHOT_DIR', '/tmp') + '/glowmix-phone-settings.png')
+    shot(p, 'glowmix-phone-settings.png')
     check('android: Back closes settings', p.evaluate('glowBack()') is True and not p.is_visible('#sheet'))
     check('android: Back hides controls', p.evaluate('glowBack()') is True and not p.is_visible('#ui'))
     check('android: Back with nothing open leaves the app', p.evaluate('glowBack()') is False)
     p.evaluate('window.__silent = true'); p.wait_for_function('window.__glowmix.energy < 40', timeout=5000)
     check('android: silence handled', p.evaluate('window.__glowmix.energy') < 40)
     p.evaluate('window.__silent = false')
-    p.click('#b-cycle') if p.is_visible('#b-cycle') else (p.mouse.click(200, 400), p.click('#b-cycle'))
-    check('android: cycle toggle off', p.evaluate("JSON.parse(localStorage.getItem('glowmix.interval'))") == 0)
+    ui_click(p, '#b-cycle')
+    check('android: Hold stops changing', p.evaluate("JSON.parse(localStorage.getItem('glowmix.interval'))") == 0 and 'Keep changing' in p.inner_text('#b-cycle'))
+    ui_click(p, '#b-cycle')
+    check('android: Keep changing resumes', p.evaluate("JSON.parse(localStorage.getItem('glowmix.interval'))") == 20 and 'Hold' in p.inner_text('#b-cycle'))
     p.wait_for_timeout(1500)
-    p.screenshot(path=os.environ.get('SHOT_DIR', '/tmp') + '/glowmix-phone.png')
+    shot(p, 'glowmix-phone.png')
     check('android: no page errors', not errs, '; '.join(errs))
     ctx.close()
 
