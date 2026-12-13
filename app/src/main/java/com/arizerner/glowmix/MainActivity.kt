@@ -91,11 +91,12 @@ class MainActivity : Activity() {
     // The page closes its own sheet/controls first; if it doesn't answer quickly (still loading, busy), Back just leaves.
     private fun back() {
         var answered = false
-        val leave = Runnable { if (!answered) { answered = true; finish() } }
+        val leave = Runnable { if (!answered) { answered = true; Log.i(OutputAudio.TAG, "back: no answer, leaving"); finish() } }
         main.postDelayed(leave, 400)
         web.evaluateJavascript("window.glowBack ? glowBack() : false") { used ->
             if (answered) return@evaluateJavascript
             answered = true; main.removeCallbacks(leave)
+            Log.i(OutputAudio.TAG, "back: page used it=$used")
             if (used != "true") finish()
         }
     }

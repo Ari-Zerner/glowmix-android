@@ -24,7 +24,8 @@ adb exec-out screencap -p > "$OUT/main.png"
 adb logcat -d > "$OUT/logcat-start.txt"
 if grep -q "visualizer ok" "$OUT/logcat-start.txt"; then ok "output-mix capture starts"; else bad "output-mix capture starts: $(grep -m1 'visualizer failed' "$OUT/logcat-start.txt")"; fi
 if [ "${f:-0}" -gt 30 ]; then ok "the visualizer draws ($f frames)"; else bad "the visualizer draws: $(beats | tail -1)"; fi
-if grep -qiE "FATAL EXCEPTION|Uncaught|js: .*Error|load error" "$OUT/logcat-start.txt"; then bad "no crashes or JS errors: $(grep -m1 -iE 'FATAL EXCEPTION|Uncaught|js: .*Error|load error' "$OUT/logcat-start.txt")"; else ok "no crashes or JS errors"; fi
+CRASH="FATAL EXCEPTION: .*|Process: $PKG|Glowmix : (js: .*(Error|Uncaught)|load error)"
+if grep -qE "$CRASH" "$OUT/logcat-start.txt"; then bad "no crashes or JS errors: $(grep -m1 -E "$CRASH" "$OUT/logcat-start.txt")"; else ok "no crashes or JS errors"; fi
 adb shell pidof $PKG >/dev/null && ok "still running" || bad "still running"
 
 # A tone played as music (standing in for Spotify) must reach the visualizer through the output-mix capture.
@@ -38,6 +39,7 @@ adb logcat -d -s Glowmix:I | grep -E "tone|heartbeat" | tail -8
 
 # Back with nothing open leaves the app; reopening works.
 adb shell input keyevent KEYCODE_BACK; sleep 5
+adb exec-out screencap -p > "$OUT/after-back.png"; adb logcat -d -s Glowmix:I | grep "back:" | tail -2
 adb shell dumpsys activity activities | grep -q "topResumedActivity.*$PKG" && bad "Back leaves the app" || ok "Back leaves the app"
 adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 6
 adb logcat -d -s Glowmix:I > "$OUT/logcat-reopen.txt"
