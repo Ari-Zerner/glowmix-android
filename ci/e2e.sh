@@ -6,6 +6,9 @@ set -uo pipefail
 APK=$1; OUT=$2; mkdir -p "$OUT"; PKG=com.arizerner.glowmix; FAILED=0
 case "$(adb get-serialno)" in emulator-*) ;; *) echo "not an emulator, refusing" >&2; exit 2 ;; esac
 ok() { echo "ok   $1"; }; bad() { echo "FAIL $1"; FAILED=1; }
+# The software-rendered emulator sometimes shows "<app> isn't responding" for System UI; it eats key presses. Tap Wait.
+noanr() { local b; b=$(adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -oE 'text="Wait"[^>]*bounds="[^"]*"' | grep -oE '[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+' | tr -c '0-9\n' ' ')
+    [ -n "$b" ] && { set -- $b; echo "(dismissed a not-responding dialog)"; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 2; }; true; }
 beats() { adb logcat -d -s Glowmix:I | grep heartbeat; }
 num() { beats | tail -1 | grep -oE "$1"'[\\"]*:[0-9]+' | grep -oE '[0-9]+$'; }   # a field of the latest heartbeat
 
@@ -38,11 +41,12 @@ adb exec-out screencap -p > "$OUT/music.png"
 adb logcat -d -s Glowmix:I | grep -E "tone|heartbeat" | tail -8
 
 # Back with nothing open leaves the app; reopening works.
+noanr
 adb shell input keyevent KEYCODE_BACK
 left=0; for ((k = 0; k < 20; k++)); do sleep 1; adb shell dumpsys activity activities | grep -q "topResumedActivity.*$PKG" || { left=1; break; }; done
 adb exec-out screencap -p > "$OUT/after-back.png"; adb logcat -d -s Glowmix:I | grep "back:" | tail -2
 [ $left = 1 ] && ok "Back leaves the app" || bad "Back leaves the app"
-adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 6
+noanr; adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 10
 adb logcat -d -s Glowmix:I > "$OUT/logcat-reopen.txt"
 [ "$(grep -c 'visualizer ok' "$OUT/logcat-reopen.txt")" -ge 2 ] && ok "capture restarts after reopening" || bad "capture restarts after reopening"
 
