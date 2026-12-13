@@ -9,8 +9,8 @@ ok() { echo "ok   $1"; }; bad() { echo "FAIL $1"; FAILED=1; }
 beats() { adb logcat -d -s Glowmix:I | grep heartbeat; }
 num() { beats | tail -1 | grep -oE "$1"'[\\"]*:[0-9]+' | grep -oE '[0-9]+$'; }   # a field of the latest heartbeat
 
-# A freshly booted emulator churns for a while (Play services restarting can take foreground apps with it): let it settle.
-sleep 45
+# The cached snapshot was saved after first-boot churn, so a short settle is enough; the load loop relaunches if needed.
+sleep 10
 adb install -r "$APK" >/dev/null || { echo "install failed"; exit 1; }
 adb shell pm grant $PKG android.permission.RECORD_AUDIO
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -38,7 +38,7 @@ adb exec-out screencap -p > "$OUT/music.png"
 adb logcat -d -s Glowmix:I | grep -E "tone|heartbeat" | tail -8
 
 # Back with nothing open leaves the app; reopening works.
-adb shell input keyevent KEYCODE_BACK; sleep 5
+adb shell input keyevent KEYCODE_BACK; sleep 3
 adb exec-out screencap -p > "$OUT/after-back.png"; adb logcat -d -s Glowmix:I | grep "back:" | tail -2
 adb shell dumpsys activity activities | grep -q "topResumedActivity.*$PKG" && bad "Back leaves the app" || ok "Back leaves the app"
 adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 6
