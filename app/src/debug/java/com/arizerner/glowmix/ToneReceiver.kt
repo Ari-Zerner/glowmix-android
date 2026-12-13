@@ -1,0 +1,23 @@
+package com.arizerner.glowmix
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import kotlin.math.PI
+import kotlin.math.sin
+
+/** Debug only: plays a 440 Hz tone for N seconds as music, standing in for Spotify in the emulator test. */
+class ToneReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, i: Intent) {
+        val secs = i.getIntExtra("secs", 20); val rate = 44100
+        val pcm = ShortArray(rate * secs) { (sin(2 * PI * 440 * it / rate) * 20000).toInt().toShort() }
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build()
+        track.write(pcm, 0, pcm.size); track.play()
+    }
+}

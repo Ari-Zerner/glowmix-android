@@ -7,6 +7,7 @@ APK=$1; OUT=$2; mkdir -p "$OUT"; PKG=com.arizerner.glowmix; FAILED=0
 case "$(adb get-serialno)" in emulator-*) ;; *) echo "not an emulator, refusing" >&2; exit 2 ;; esac
 ok() { echo "ok   $1"; }; bad() { echo "FAIL $1"; FAILED=1; }
 beats() { adb logcat -d -s Glowmix:I | grep heartbeat; }
+num() { beats | tail -1 | grep -oE "$1"'[\\"]*:[0-9]+' | grep -oE '[0-9]+$'; }   # a field of the latest heartbeat
 
 adb install -r "$APK" >/dev/null || { echo "install failed"; exit 1; }
 adb shell pm grant $PKG android.permission.RECORD_AUDIO
@@ -14,13 +15,21 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity >/dev/null
 # The emulator draws WebGL in software, so give it up to 90 s to load and settle.
-for ((k = 0; k < 18; k++)); do sleep 5; f=$(beats | tail -1 | grep -oE '"f":[0-9]+' | grep -oE '[0-9]+'); [ "${f:-0}" -gt 30 ] && break; done
+for ((k = 0; k < 18; k++)); do sleep 5; f=$(num f); [ "${f:-0}" -gt 30 ] && break; done
 adb exec-out screencap -p > "$OUT/main.png"
 adb logcat -d > "$OUT/logcat-start.txt"
 if grep -q "visualizer ok" "$OUT/logcat-start.txt"; then ok "output-mix capture starts"; else bad "output-mix capture starts: $(grep -m1 'visualizer failed' "$OUT/logcat-start.txt")"; fi
 if [ "${f:-0}" -gt 30 ]; then ok "the visualizer draws ($f frames)"; else bad "the visualizer draws: $(beats | tail -1)"; fi
 if grep -qiE "FATAL EXCEPTION|Uncaught|js: .*Error|load error" "$OUT/logcat-start.txt"; then bad "no crashes or JS errors: $(grep -m1 -iE 'FATAL EXCEPTION|Uncaught|js: .*Error|load error' "$OUT/logcat-start.txt")"; else ok "no crashes or JS errors"; fi
 adb shell pidof $PKG >/dev/null && ok "still running" || bad "still running"
+
+# A tone played as music (standing in for Spotify) must reach the visualizer through the output-mix capture.
+[ "$(num e)" -lt 40 ] && ok "quiet before music plays" || bad "quiet before music plays: $(beats | tail -1)"
+adb shell cmd media_session volume --stream 3 --set 10 >/dev/null 2>&1
+adb shell am broadcast -n $PKG/.ToneReceiver --ei secs 30 >/dev/null
+e=0; for ((k = 0; k < 6; k++)); do sleep 5; e=$(num e); [ "${e:-0}" -gt 40 ] && break; done
+if [ "${e:-0}" -gt 40 ]; then ok "hears music playing (energy $e)"; else bad "hears music playing: $(beats | tail -1)"; fi
+adb exec-out screencap -p > "$OUT/music.png"
 
 # Back with nothing open leaves the app; reopening works.
 adb shell input keyevent KEYCODE_BACK; sleep 2
