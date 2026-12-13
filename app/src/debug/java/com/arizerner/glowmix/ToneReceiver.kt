@@ -15,7 +15,7 @@ import kotlin.math.sin
 class ToneReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         val secs = i.getIntExtra("secs", 20); val rate = 44100
-        val done = goAsync()
+        // Returns at once (holding the broadcast for the whole tone would ANR); the app is in front, so the thread lives.
         thread {
             try {
                 val chunk = ShortArray(rate / 10) { (sin(2 * PI * 440 * it / rate) * 20000).toInt().toShort() }   // 0.1 s, whole cycles
@@ -28,7 +28,6 @@ class ToneReceiver : BroadcastReceiver() {
                 repeat(secs * 10) { track.write(chunk, 0, chunk.size) }
                 track.stop(); track.release(); Log.i(OutputAudio.TAG, "tone done")
             } catch (e: Throwable) { Log.w(OutputAudio.TAG, "tone failed: $e") }
-            done.finish()
         }
     }
 }
