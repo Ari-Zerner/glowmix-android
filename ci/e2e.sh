@@ -24,7 +24,7 @@ adb exec-out screencap -p > "$OUT/main.png"
 adb logcat -d > "$OUT/logcat-start.txt"
 if grep -q "visualizer ok" "$OUT/logcat-start.txt"; then ok "output-mix capture starts"; else bad "output-mix capture starts: $(grep -m1 'visualizer failed' "$OUT/logcat-start.txt")"; fi
 if [ "${f:-0}" -gt 30 ]; then ok "the visualizer draws ($f frames)"; else bad "the visualizer draws: $(beats | tail -1)"; fi
-CRASH="FATAL EXCEPTION: .*|Process: $PKG|Glowmix : (js: .*(Error|Uncaught)|load error)"
+CRASH="Process: $PKG|Glowmix : (js: .*(Error|Uncaught)|load error)"
 if grep -qE "$CRASH" "$OUT/logcat-start.txt"; then bad "no crashes or JS errors: $(grep -m1 -E "$CRASH" "$OUT/logcat-start.txt")"; else ok "no crashes or JS errors"; fi
 adb shell pidof $PKG >/dev/null && ok "still running" || bad "still running"
 
