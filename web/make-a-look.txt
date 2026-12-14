@@ -48,6 +48,10 @@ WHAT YOU GET (already declared; do not redeclare)
   float asp()             width / height
   vec2 fitScale()         uRes / min(uRes.x, uRes.y)
   vec2 centred()          this pixel, centred on the screen, in units of the shorter side
+  vec2 alongLong()        x: 0..1 along the screen's longer side (down an upright phone), y: across it, centred,
+                          in units of the shorter side. Use it for anything with a direction (a wave, a row of bars)
+                          so it fits phones and wide screens without stretching.
+  vec2 longToUv(vec2 q)   back from alongLong() coordinates to vUv (for prev()); float longRatio(): long/short
                           (so a circle of radius 0.45 always fits, upright phone or wide TV)
   vec2 uncentre(vec2 p)   back from centred units to vUv (e.g. prev(uncentre(p * .98)) zooms trails)
 

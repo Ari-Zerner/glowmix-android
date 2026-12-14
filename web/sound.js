@@ -137,6 +137,10 @@
     } else if (onset && t - lastBeatT > 260) { S.onBeat = true; S.beat = 1; S.beats++; lastBeatT = t; }
     if (!S.onBeat) S.beat = Math.max(0, S.beat - dt * 3.2);
     S.tempo = locked ? Math.round(60000 / period) : 0;
+    // A smooth beat counter for things that move in time (dancers): whole numbers on beats, gliding between.
+    const along = locked ? 1 - Math.min(1, Math.max(0, (nextBeat - t) / period)) : Math.min(1, (t - lastBeatT) / 500);
+    const target = S.beats - 1 + along;
+    S.beatPos = S.beatPos == null ? target : S.beatPos + Math.max(0, target - S.beatPos) * Math.min(1, dt * 12);
     // Punches: fast envelopes against slow ones.
     let lowRaw = 0; for (let b = 0; b < BASS_END; b++) lowRaw += raw[b]; lowRaw *= g / BASS_END;
     bassFast += (lowRaw - bassFast) * Math.min(1, dt * (lowRaw > bassFast ? 40 : 9));

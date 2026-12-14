@@ -85,16 +85,21 @@ function describe(id, announce) {
 // ---------- drawing ----------
 const canvas = $('c2');
 let audioCtx = null, ready = false, lastSwitch = 0, started = false;
-// Automatic detail: start sharp, step down while the frame rate is poor, back up when there's room.
-let autoRatio = Math.min(window.devicePixelRatio || 1, 1.5);
-const qualityRatio = () => settings.quality === 'auto' ? autoRatio : ({ low: 0.6, mid: 1, high: Math.min(window.devicePixelRatio || 1, 2) })[settings.quality] || 1;
+// Battery (Ari, #visualizer 7075: "It's killer on my phone"). The glows are soft, so phones draw at most one pixel per
+// screen point (a Pixel's 2.6x would be ~7x the work), never faster than 60 fps (90/120 Hz screens would add half
+// again), and ~12 fps while nothing is playing. Battery saver halves both.
+const PHONE = ANDROID || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const TOP = Math.min(window.devicePixelRatio || 1, PHONE ? 1 : 1.5);
+let autoRatio = TOP;
+const qualityRatio = () => settings.quality === 'auto' ? autoRatio : ({ low: 0.5, mid: 1, high: Math.min(window.devicePixelRatio || 1, 2) })[settings.quality] || 1;
+const maxFps = () => S.silent ? 12 : settings.quality === 'low' ? 30 : 60;
 let fpsT = 0, fpsFrames = 0;
 function adaptQuality(t) {
   if (!fpsT) { fpsT = t; fpsFrames = frames; return; }
   if (t - fpsT < 2500) return;
   const fps = (frames - fpsFrames) * 1000 / (t - fpsT); fpsT = t; fpsFrames = frames; window.__glowmix.fps = Math.round(fps);
-  if (settings.quality !== 'auto' || document.hidden) return;
-  const top = Math.min(window.devicePixelRatio || 1, 1.5);
+  if (settings.quality !== 'auto' || document.hidden || S.silent) return;
+  const top = TOP;
   if (fps < 42 && autoRatio > 0.45) { autoRatio = Math.max(0.45, autoRatio * 0.8); size(); log('detail down', autoRatio.toFixed(2), Math.round(fps) + ' fps'); }
   else if (fps > 57 && autoRatio < top) { autoRatio = Math.min(top, autoRatio * 1.1); size(); }
 }
@@ -209,9 +214,12 @@ async function useMic() {
 
 // ---------- render loop ----------
 let frames = 0, beatsSince = 0;
+let lastDraw = 0;
 function frame(t) {
   requestAnimationFrame(frame);
   if (!ready) return;
+  if (t - lastDraw < 1000 / maxFps() - 4) return;
+  lastDraw = t;
   if (analyser) analyser.getByteTimeDomainData(raw);
   else if (demo) demoWave(t, raw);
   else if (ANDROID) readAndroid(raw);
@@ -402,9 +410,9 @@ function renderColours() {
     };
     scope.appendChild(b);
   }
-  const chips = $('col-chips'); chips.innerHTML = ''; const curP = CL.palName(lid);
+  const chips = $('col-chips'); chips.innerHTML = ''; const curP = CL.palName(lid), def = CL.defaultPal(lid);
   for (const [k, P] of Object.entries(CL.PALETTES)) {
-    const b = el('button', P.name, 'chip swatch' + (k === curP ? ' on' : '')); b.type = 'button';
+    const b = el('button', P.name + (!every && !L.mine && k === def ? ' · default' : ''), 'chip swatch' + (k === curP ? ' on' : '')); b.type = 'button';
     b.style.setProperty('--sw', `linear-gradient(90deg,${P.c.join(',')})`);
     b.onclick = () => {
       if (every) { settings.palette = k; store.set('palette', k); CL.setPalette(k); }
@@ -414,6 +422,13 @@ function renderColours() {
     };
     chips.appendChild(b);
   }
+  // Undo: this look back to its own colours, or every look back to theirs.
+  const resets = $('col-reset'); resets.innerHTML = '';
+  const addReset = (text, fn) => { const b = el('button', text, 'chip'); b.type = 'button'; b.onclick = () => { fn(); describe(current, false); renderColours(); }; resets.appendChild(b); };
+  if (!every && lookPal[lid]) addReset('↺ Back to its default', () => { delete lookPal[lid]; store.set('lookPal', lookPal); CL.setLookPalette(lid, null); });
+  if (every || Object.keys(lookPal).length) addReset('↺ Every look to its default', () => {
+    for (const id of Object.keys(lookPal)) CL.setLookPalette(id, null);
+    lookPal = {}; store.set('lookPal', lookPal); settings.palette = 'look'; store.set('palette', 'look'); CL.setPalette('look'); });
 }
 
 // ---------- make your own ----------
@@ -663,7 +678,7 @@ const CHIPS = {
     after: () => { lastSwitch = performance.now(); if (settings.interval) lastInterval = settings.interval; updateCycle(); } },
   's-pack': { key: 'pack', opts: () => [['clear', 'All looks'], ['plain', 'Classic only'], ['fancy', 'Scenes only'], ['fav', `Only ♥ loved ones (${packIds('fav').length})`]],
     after: () => { if (settings.pack === 'fav' && !favs.size) toast('Nothing loved yet: tap ♡ Love it on looks you like'); next(); } },
-  's-quality': { key: 'quality', opts: () => [['auto', 'Automatic'], ['low', 'Smooth · saves battery'], ['mid', 'Balanced'], ['high', 'Crisp']], after: size },
+  's-quality': { key: 'quality', opts: () => [['auto', 'Automatic'], ['low', 'Battery saver'], ['mid', 'Balanced'], ['high', 'Crisp']], after: size },
   's-asource': { key: 'asource', opts: () => [['phone', 'What my phone plays'], ['mic', 'The microphone (music in the room)']], after: applyAndroidSource },
   's-delay': { key: 'delay', opts: () => [['auto', ANDROID ? `Automatic (${btRoute ? 'Bluetooth: 0.2 s' : 'none now'})` : 'None'], [100, '0.1 s'], [200, '0.2 s'], [300, '0.3 s'], [450, '0.45 s']] },
 };

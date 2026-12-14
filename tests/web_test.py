@@ -109,6 +109,8 @@ def browser_mode(b, url):
     check('colours: Every look uses one palette everywhere', p.evaluate("GlowClear.palName('bars')") == 'ocean' and p.evaluate("GlowClear.palName('ring')") == 'ocean')
     p.click('#col-scope .chip:has-text("Just this look")'); p.wait_for_timeout(200)
     check('colours: back to Just this look restores each look\'s own', p.evaluate("GlowClear.palName('ring')") == 'fire')
+    p.click('#col-reset .chip:has-text("Back to its default")'); p.wait_for_timeout(200)
+    check('colours: reset puts a look back to its default', p.evaluate("GlowClear.palName('ring')") == p.evaluate("GlowClear.defaultPal('ring')") and 'ring' not in p.evaluate("JSON.parse(localStorage.getItem('glowmix.lookPal'))"))
     p.keyboard.press('Escape'); p.wait_for_timeout(200)
     # Make your own: the editor runs what you type, reports errors by line, saves, and shares by link.
     p.keyboard.press('l'); p.wait_for_timeout(300); p.click('#pk-tabs .chip:nth-child(1)'); p.wait_for_timeout(200)

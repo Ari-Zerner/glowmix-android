@@ -216,3 +216,4 @@ a.btnlike { display: inline-block; text-decoration: none; color: inherit; paddin
 .sheet-bg.clear { background: transparent; }
 .sheet.colours { max-height: 46vh; }
 .sheet.colours #col-scope { margin-bottom: 12px; }
+.sheet.colours #col-reset { margin-top: 12px; }

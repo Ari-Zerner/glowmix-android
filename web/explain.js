@@ -143,6 +143,13 @@ look has one colour.</li>
       ['Everything glowing hotter', 'a beat'],
       ['The blobs drifting faster', 'louder music'],
     ]],
+    spirits: ['Glowing figures dancing to the song, leaving smoky afterimages that rise.', [
+      ['Every figure swaying and stepping', 'the beat (two beats per sway)'],
+      ['Knees bending, the figures dropping into a bounce', 'bass and kick drums'],
+      ['Arms rising overhead', 'voices and most instruments getting louder'],
+      ['The figures shimmering and their edges rippling', 'hi-hats, cymbals, bright sounds'],
+      ['A brighter glow', 'louder music, and a pulse on each beat'],
+    ]],
   };
   // Rows are written [what you see, what you hear] and shown hear → see (Ari, #visualizer 6980: more intuitive).
   const table = (rows) => '<table class="seehear"><tr><th>You hear</th><th></th><th>You see</th></tr>' +

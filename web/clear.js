@@ -8,7 +8,7 @@
 precision highp float;
 uniform sampler2D uPrev, uData;
 uniform vec2 uRes;
-uniform float uTime, uBass, uMid, uTreb, uLevel, uBeat, uPitch, uTravel, uFrame, uBassHit, uHit;
+uniform float uTime, uBass, uMid, uTreb, uLevel, uBeat, uPitch, uTravel, uFrame, uBassHit, uHit, uDance;
 in vec2 vUv; out vec4 o;
 float asp() { return uRes.x / uRes.y; }
 float spec(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., .5 / 6.)).r; }
@@ -25,6 +25,12 @@ vec3 kept(vec2 uv) { return texture(uPrev, uv).rgb; }   // for scrolling history
 vec2 fitScale() { return uRes / min(uRes.x, uRes.y); }
 vec2 centred() { return (vUv - .5) * fitScale(); }
 vec2 uncentre(vec2 p) { return p / fitScale() + .5; }
+// Long-side coordinates, for looks with a direction (a wave, a row of bars): x runs 0 to 1 along the screen's longer side
+// (left to right when wide, top to bottom when tall), y runs across it, centred, in units of the shorter side.
+bool tall() { return uRes.y > uRes.x; }
+vec2 alongLong() { return tall() ? vec2(1. - vUv.y, vUv.x - .5) : vec2(vUv.x, vUv.y - .5); }
+vec2 longToUv(vec2 q) { return tall() ? vec2(q.y + .5, 1. - q.x) : vec2(q.x, q.y + .5); }
+float longRatio() { return max(uRes.x, uRes.y) / min(uRes.x, uRes.y); }
 `;
   const COLOUR = '{colour}';   // filled in with the look's palette words
   // Palettes: [low, middle, high] colours and the words for them. Colour always tracks pitch; the palette sets the mood.
@@ -39,7 +45,7 @@ vec2 uncentre(vec2 p) { return p / fitScale() + .5; }
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
   // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it (Ari 7014).
-  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava']);
+  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits']);
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
     waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
   let palOverride = null; const lookPal = {};
@@ -51,25 +57,24 @@ vec2 uncentre(vec2 p) { return p / fitScale() + .5; }
     { id: 'bars', name: 'Spectrum Bars', tags: ['🎚 a bar per pitch, low notes left', '📏 taller = louder', COLOUR], frag: `
 void main() {
   float n = 48., fx = vUv.x * n, f = fract(fx), bx = (floor(fx) + .5) / n;
-  float h = spec(bx) * .8, pk = peak(bx) * .8, y = vUv.y - .1;
+  float h = spec(bx) * .85, pk = peak(bx) * .85, y = vUv.y;
   float gap = step(.14, f) * step(f, .86);
-  vec3 c = pal(bx), col = vec3(0);
-  if (y > 0.) {
-    col = c * step(y, h) * gap * (.45 + .7 * y / max(h, .01));
-    col += vec3(1.) * gap * smoothstep(.006, 0., abs(y - pk - .006)) * .9;
-  } else col = c * step(-y, h * .3) * gap * .22 * (1. + y / max(h * .3, .001));
+  vec3 c = pal(bx);
+  vec3 col = c * step(y, h) * gap * (.45 + .7 * y / max(h, .01));
+  col += vec3(1.) * gap * smoothstep(.006, 0., abs(y - pk - .006)) * .9;
   col += pal(uPitch) * uBeat * .07 * (1. - vUv.y);
   o = vec4(max(col, prev(vUv) * .5), 1.);
 }` },
     { id: 'centre', name: 'Centre Bars', tags: ['🥁 bass in the middle, highs at the sides', '📏 taller = louder', COLOUR], frag: `
 void main() {
-  float d = abs(vUv.x - .5) * 2., n = 32., fx = d * n, f = fract(fx), bx = (floor(fx) + .5) / n;
-  float h = spec(bx) * .45 * (1. + .12 * uBeat), y = abs(vUv.y - .5);
+  vec2 q = alongLong();   // bars spread along the long side and grow across the short one
+  float d = abs(q.x - .5) * 2., n = 32., fx = d * n, f = fract(fx), bx = (floor(fx) + .5) / n;
+  float h = spec(bx) * .45 * (1. + .12 * uBeat), y = abs(q.y);
   float gap = step(.16, f) * step(f, .84);
   vec3 c = pal(bx);
   vec3 col = c * step(y, h) * gap * (.35 + .8 * y / max(h, .01));
   col += c * gap * exp(-max(0., y - h) * 45.) * .25;
-  col += vec3(1.) * smoothstep(.003, 0., abs(vUv.y - .5)) * .25;
+  col += vec3(1.) * smoothstep(.003, 0., abs(q.y)) * .25;
   o = vec4(max(col, prev(vUv) * .6), 1.);
 }` },
     { id: 'ring', name: 'Spectrum Ring', tags: ['🎚 pitch goes round: low at the bottom, high at the top', '🥁 bass → the ring swells', COLOUR], frag: `
@@ -86,11 +91,14 @@ void main() {
 }` },
     { id: 'scope', name: 'Oscilloscope', tags: ['〰 the sound wave itself', '⚡ fast wiggles = high notes', '🌈 colour = the main pitch'], frag: `
 void main() {
-  float k = .3 * (.55 + uLevel), dx = 1. / 256.;
-  float w = wav(vUv.x) * k, s = (wav(vUv.x + dx) - wav(vUv.x - dx)) * k / (2. * dx) * (uRes.y / uRes.x);
-  float d = abs(vUv.y - .5 - w) / sqrt(1. + s * s);
+  // The wave runs along the long side of the screen (down an upright phone), wiggling across the short side,
+  // so it uses the room without being stretched.
+  vec2 q = alongLong(); float t = q.x, a = q.y, L = longRatio();
+  float k = .28 * (.55 + uLevel), dt = 1. / 256.;
+  float w = wav(t) * k, s = (wav(t + dt) - wav(t - dt)) * k / (2. * dt) / L;
+  float d = abs(a - w) / sqrt(1. + s * s);
   vec3 col = pal(uPitch) * (smoothstep(.006, 0., d) + .4 * exp(-d * 55.)) * 1.2 + vec3(1.) * smoothstep(.0025, 0., d) * .5;
-  vec3 pv = prev(vUv + vec2(0., vUv.y > .5 ? -.004 : .004)) * .9;
+  vec3 pv = prev(longToUv(q - vec2(0., sign(a) * .004))) * .9;
   o = vec4(max(col, pv), 1.);
 }` },
     { id: 'circle', name: 'Sound Circle', tags: ['〰 the sound wave, wrapped in a circle', '🥁 bass → it grows', '🎹 mids → it turns'], frag: `
@@ -286,6 +294,47 @@ void main() {
   vec3 col = tint * edge * (.7 + .5 * uBeat) + tint * .25 * smoothstep(.35, 1., f) * (1. - edge);
   o = vec4(max(col, prev(vUv) * .5), 1.);
 }` },
+    { id: 'spirits', name: 'Spirits', pal: 'glow', tags: ['💃 glowing figures dance on the beat', '🥁 bass → they bounce', '🎹 mids → arms rise', '✨ highs → they shimmer'], frag: `
+float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)); }
+vec2 limb(float a) { return vec2(sin(a), -cos(a)); }   // 0 = hanging down, pi = straight up
+// One figure: feet at y = 0, about 1 tall. ph is its place in the dance (one sway every two beats).
+float dancer(vec2 q, float ph, float bounce, float arms) {
+  float sw = sin(ph), dip = abs(cos(ph));
+  vec2 hip = vec2(.05 * sw, .5 - .07 * bounce - .04 * dip);
+  vec2 neck = hip + vec2(.09 * sw, .3), head = neck + vec2(.04 * sw, .11);
+  float d = min(length(q - head) - .06, seg(q, hip, neck) - .035 - .02 * smoothstep(.0, .3, q.y - hip.y));
+  for (int side = 0; side < 2; side++) {
+    float sg = side == 0 ? -1. : 1.;
+    vec2 sh = neck + vec2(.07 * sg, -.02);
+    float up = .5 + arms * (1.9 + .7 * sin(ph + sg * 1.4));
+    vec2 el = sh + limb(up) * vec2(sg, 1.) * .17;
+    vec2 ha = el + limb(up + .6 + .5 * sin(ph * 2. + sg)) * vec2(sg, 1.) * .15;
+    d = min(d, min(seg(q, sh, el), seg(q, el, ha)) - .018);
+    vec2 ft = vec2(.13 * sg + .05 * sin(ph + sg), 0.);
+    vec2 kn = mix(hip + vec2(.06 * sg, 0.), ft, .5) + vec2(.06 * sg * (.4 + bounce), .02);
+    d = min(d, min(seg(q, hip + vec2(.05 * sg, 0.), kn), seg(q, kn, ft)) - .022);
+  }
+  return d;
+}
+void main() {
+  vec2 fs = fitScale(), p = centred();
+  float n = clamp(floor(fs.x * 2.), 2., 4.), gap = fs.x / n, H = min(.55, gap * 1.3);
+  float ground = -H * .55, beatAng = uDance * 1.5708;
+  vec3 col = vec3(0);
+  for (float i = 0.; i < 5.; i++) {
+    if (i >= n) break;
+    vec2 q = (p - vec2((i - (n - 1.) * .5) * gap, ground)) / H;
+    // Spirits, not stick figures: wavering edges, and legs that dissolve into mist.
+    q.x += (.03 + .05 * smoothstep(.5, 0., q.y)) * sin(q.y * 7. + uTime * 1.6 + i * 2.1) * (1. + uTreb);
+    float mist = smoothstep(-.05, .45, q.y);
+    float d = dancer(q, beatAng + i * .45, uBass + uBassHit, .35 + uMid * 1.2) * H;
+    vec3 c = pal(fract(.12 + i / n * .8 + uPitch * .3));
+    float shimmer = 1. + uTreb * .8 * (hash(floor(vUv * uRes / 3.) + i + floor(uTime * 20.)) - .5);
+    col += c * mist * (smoothstep(.008, 0., d) * .5 + .6 * exp(-max(d, 0.) * 14.)) * (.5 + .6 * uLevel + .5 * uBeat) * shimmer;
+  }
+  vec3 pv = prev(vUv - vec2(.0015 * sin(vUv.y * 9. + uTime), .004)) * .91;   // afterimages rise and curl like smoke
+  o = vec4(max(col, pv), 1.);
+}` },
   ];
 
   const VERT = `#version 300 es
@@ -399,7 +448,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     if (u.uRes) gl.uniform2f(u.uRes, w, h);
     for (const [k, c] of [['uPalA', 0], ['uPalB', 1], ['uPalC', 2]]) if (u[k]) gl.uniform3fv(u[k], rgb(palOf(current).c[c]));
     set('uTime', t / 1000); set('uBass', S.bass); set('uMid', S.mid); set('uTreb', S.treb); set('uLevel', S.level);
-    set('uBeat', S.beat); set('uBassHit', S.bassHit || 0); set('uHit', S.hit || 0); set('uPitch', S.pitch); set('uTravel', travel); set('uFrame', frameNo % 10000);
+    set('uBeat', S.beat); set('uBassHit', S.bassHit || 0); set('uHit', S.hit || 0); set('uPitch', S.pitch); set('uTravel', travel); set('uFrame', frameNo % 10000); set('uDance', (S.beatPos || 0) % 4096);
     quad();
     front = back;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
@@ -429,5 +478,5 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
   }
   function removeLook(id) { const i = LOOKS.findIndex((x) => x.id === id); if (i >= 0 && LOOKS[i].mine) LOOKS.splice(i, 1); delete progs[id]; }
 
-  window.GlowClear = { LOOKS, fancy: (id) => { const l = look(id); return l && l.mine ? !!l.fancy : FANCY.has(id); }, PALETTES, palName: (id) => Object.keys(PALETTES).find((k) => PALETTES[k] === palOf(id)) || 'glow', check, addLook, removeLook, words, colourTag, setPalette: (n) => { palOverride = PALETTES[n] ? n : null; }, setLookPalette: (id, n) => { if (PALETTES[n]) lookPal[id] = n; else delete lookPal[id]; }, init, show, render, look, setArt, get current() { return current; } };
+  window.GlowClear = { LOOKS, fancy: (id) => { const l = look(id); return l && l.mine ? !!l.fancy : FANCY.has(id); }, PALETTES, palName: (id) => Object.keys(PALETTES).find((k) => PALETTES[k] === palOf(id)) || 'glow', check, addLook, removeLook, words, colourTag, setPalette: (n) => { palOverride = PALETTES[n] ? n : null; }, defaultPal: (id) => (look(id) && look(id).pal) || LOOK_PAL[id] || 'glow', setLookPalette: (id, n) => { if (PALETTES[n]) lookPal[id] = n; else delete lookPal[id]; }, init, show, render, look, setArt, get current() { return current; } };
 })();
