@@ -20,7 +20,7 @@ const store = {
 const settings = {
   interval: store.get('interval', 20),
   pack: store.get('pack2', 'clear'),
-  quality: store.get('quality', 'mid'),
+  quality: store.get('quality', 'auto'),
   gain: store.get('gain', 1),
   delay: store.get('delay', 'auto'),
   titles: store.get('titles', true),
@@ -36,7 +36,7 @@ function log(...a) { console.log('[glowmix]', ...a); }
 // ---------- looks ----------
 // A look id is "clear:<id>" for our own looks, or a MilkDrop preset's name.
 const isClear = (id) => typeof id === 'string' && id.startsWith('clear:');
-const clearIds = CL.LOOKS.map((l) => 'clear:' + l.id);
+const clearIds = CL.LOOKS.filter((l) => !(l.stereo && ANDROID)).map((l) => 'clear:' + l.id);   // phones capture in mono
 const lib = (g) => { const m = window[g]; if (!m) return {}; const c = m.default || m; return c.getPresets ? c.getPresets() : {}; };
 let allPresets = {};
 let bestNames = [];
@@ -45,11 +45,15 @@ function loadPresetLibs() {
   allPresets = Object.assign({}, extra2, extra, base);
   bestNames = Object.keys(Object.assign({}, base, extra));
 }
+// The Dreamy pack: the community favourites minus the ones that barely listen to the music (Ari's goal: the picture
+// should intuitively match the sound). Those stay under Everything.
+const listens = (id) => !(looks[id] && looks[id].r && looks[id].r.some(([b]) => b === 'none'));
+const dreamy = () => bestNames.filter(listens);
 const exists = (id) => isClear(id) ? clearIds.includes(id) : !!allPresets[id];
 function packIds(pack) {
   if (pack === 'clear') return clearIds.slice();
-  if (pack === 'best') return bestNames.slice();
-  if (pack === 'mix') return clearIds.concat(bestNames);
+  if (pack === 'best') return dreamy();
+  if (pack === 'mix') return clearIds.concat(dreamy());
   if (pack === 'fav') return [...favs].filter(exists);
   return clearIds.concat(Object.keys(allPresets));
 }
@@ -75,7 +79,7 @@ function nextFromBag() {
 // ---------- names ----------
 // looks.json gives each preset a plain name, what in the music moves it, and its thumbnail (tools/looks/).
 let looks = {};
-fetch('looks.json').then((r) => r.ok ? r.json() : {}).then((j) => { looks = j || {}; if (current) describe(current, false); if (!$('picker').hidden) renderPicker(); }).catch(() => {});
+fetch('looks.json').then((r) => r.ok ? r.json() : {}).then((j) => { looks = j || {}; bag = []; renderChips(); if (current) describe(current, false); if (!$('picker').hidden) renderPicker(); }).catch(() => {});
 const BAND = { beat: ['💥', 'beat'], bass: ['🥁', 'bass'], mid: ['🎹', 'mids'], treb: ['✨', 'highs'] };
 const EFFECT = { zoom: 'zooms', spin: 'spins', shapes: 'shapes', ribbons: 'ribbons', glow: 'glow', colour: 'colours', drift: 'drifts',
   sway: 'sways', stretch: 'stretches', waveform: 'wave', border: 'frame', trails: 'trails', echo: 'echo', grid: 'grid', wobble: 'wobbles' };
@@ -115,7 +119,19 @@ function describe(id, announce) {
 const canvas = $('c'), canvas2 = $('c2');
 let audioCtx = null, viz = null, lastSwitch = 0, started = false;
 let engine = null, engineSwitchT = -1e9;   // 'clear' | 'dreamy'
-const qualityRatio = () => ({ low: 0.6, mid: 1, high: Math.min(window.devicePixelRatio || 1, 2) })[settings.quality] || 1;
+// Automatic detail: start sharp, step down while the frame rate is poor, back up when there's room.
+let autoRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+const qualityRatio = () => settings.quality === 'auto' ? autoRatio : ({ low: 0.6, mid: 1, high: Math.min(window.devicePixelRatio || 1, 2) })[settings.quality] || 1;
+let fpsT = 0, fpsFrames = 0;
+function adaptQuality(t) {
+  if (!fpsT) { fpsT = t; fpsFrames = frames; return; }
+  if (t - fpsT < 2500) return;
+  const fps = (frames - fpsFrames) * 1000 / (t - fpsT); fpsT = t; fpsFrames = frames; window.__glowmix.fps = Math.round(fps);
+  if (settings.quality !== 'auto' || document.hidden) return;
+  const top = Math.min(window.devicePixelRatio || 1, 1.5);
+  if (fps < 42 && autoRatio > 0.45) { autoRatio = Math.max(0.45, autoRatio * 0.8); size(); log('detail down', autoRatio.toFixed(2), Math.round(fps) + ' fps'); }
+  else if (fps > 57 && autoRatio < top) { autoRatio = Math.min(top, autoRatio * 1.1); size(); }
+}
 
 function size() {
   const w = window.innerWidth, h = window.innerHeight, r = qualityRatio();
@@ -208,20 +224,25 @@ function delayed(t) {
   return best ? best.w : ring[(ringPos + 1) % ring.length].w;
 }
 
-let srcNode = null, analyser = null, mediaStream = null, sourceName = '';
+let srcNode = null, analyser = null, anL = null, anR = null, mediaStream = null, sourceName = '';
+const rawL = new Uint8Array(FFT), rawR = new Uint8Array(FFT);
 function connectStream(stream, name) {
   disconnectStream();
   mediaStream = stream; sourceName = name; demo = false;
   srcNode = audioCtx.createMediaStreamSource(stream);
   analyser = audioCtx.createAnalyser(); analyser.fftSize = FFT;
   srcNode.connect(analyser);
+  // Left and right too, for the Stereo Scope.
+  const split = audioCtx.createChannelSplitter(2); srcNode.connect(split);
+  anL = audioCtx.createAnalyser(); anL.fftSize = FFT; anR = audioCtx.createAnalyser(); anR.fftSize = FFT;
+  split.connect(anL, 0); split.connect(anR, 1);
   stream.getTracks().forEach((t) => t.addEventListener('ended', () => { if (mediaStream === stream) { disconnectStream(); toast('Audio sharing stopped'); if (!ANDROID) openStart(); } }));
   $('src-name').textContent = name;
 }
 function disconnectStream() {
   if (srcNode) { try { srcNode.disconnect(); } catch {} }
   if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
-  srcNode = analyser = mediaStream = null;
+  srcNode = analyser = anL = anR = mediaStream = null; S.waveL = S.waveR = null;
 }
 async function useTab() {
   // Chrome needs video in the request; we drop it right away and keep only the audio.
@@ -247,12 +268,21 @@ function frame(t) {
   const w = delayed(t);
   S.gain = settings.gain;
   S.update(w, t);
+  if (anL) {
+    anL.getByteTimeDomainData(rawL); anR.getByteTimeDomainData(rawR);
+    S.waveL = S.waveL || new Float32Array(256); S.waveR = S.waveR || new Float32Array(256);
+    for (let i = 0; i < 256; i++) { S.waveL[i] = (rawL[i * 4] - 128) / 128; S.waveR[i] = (rawR[i * 4] - 128) / 128; }
+  } else if (demo) {
+    // The demo beat is mono; give it a little width so the Stereo Scope has something to show.
+    S.waveL = S.waveL || new Float32Array(256); S.waveR = S.waveR || new Float32Array(256);
+    for (let i = 0; i < 256; i++) { const m = S.wave[i], sd = S.wave[(i + 37) % 256] * 0.35; S.waveL[i] = m + sd; S.waveR[i] = m - sd; }
+  }
   const g = settings.gain;
   for (let i = 0; i < FFT; i++) forViz[i] = Math.max(0, Math.min(255, 128 + (w[i] - 128) * g));
   const fading = t - engineSwitchT < ENGINE_FADE + 100;
   if (engine === 'dreamy' || fading) viz.render({ audioLevels: levels });
   if (engine === 'clear' || fading) CL.render(S, t);
-  frames++; window.__glowmix.frames = frames;
+  frames++; window.__glowmix.frames = frames; adaptQuality(t);
   if ((frames & 7) === 0) {
     let e = 0; for (let i = 0; i < FFT; i += 8) e += Math.abs(raw[i] - 128);
     window.__glowmix.energy = e; window.__glowmix.beats = S.beats;
@@ -320,14 +350,14 @@ window.glowBack = function () {
 
 // ---------- look picker ----------
 let pickTab = null;
-const TABS = () => [['clear', `Clear (${clearIds.length})`], ['best', `Dreamy (${bestNames.length})`], ['fav', `♥ Loved (${favs.size})`], ['all', `Everything (${clearIds.length + Object.keys(allPresets).length})`]];
+const TABS = () => [['clear', `Clear (${clearIds.length})`], ['best', `Dreamy (${dreamy().length})`], ['fav', `♥ Loved (${favs.size})`], ['all', `Everything (${clearIds.length + Object.keys(allPresets).length})`]];
 function openPicker() {
   if (!pickTab) pickTab = isClear(current) ? 'clear' : favs.has(current) ? 'fav' : 'best';
   openSheet('picker'); renderPicker();
   const cur = $('pk-grid').querySelector('.on'); if (cur) cur.scrollIntoView({ block: 'center' });
 }
 function thumbStyle(id) {
-  if (isClear(id)) { const i = clearIds.indexOf(id), n = clearIds.length;
+  if (isClear(id)) { const i = CL.LOOKS.findIndex((l) => 'clear:' + l.id === id), n = CL.LOOKS.length;
     return `background-image:url(clear-thumbs.jpg);background-size:${n * 100}% 100%;background-position:${n > 1 ? i / (n - 1) * 100 : 0}% 0`; }
   const t = looks[id] && looks[id].t; if (t == null) return '';
   const cols = 20, rows = Math.ceil(Object.keys(allPresets).length / cols) || 19;
@@ -492,10 +522,10 @@ const label = (opts, v) => (opts.find((o) => o[0] === v) || [v, String(v)])[1];
 const CHIPS = {
   's-interval': { key: 'interval', opts: () => INTERVALS,
     after: () => { lastSwitch = performance.now(); if (settings.interval) lastInterval = settings.interval; updateCycle(); } },
-  's-pack': { key: 'pack', opts: () => [['clear', `Clear: see the music (${clearIds.length})`], ['best', `Dreamy (${bestNames.length})`], ['mix', 'Both'],
+  's-pack': { key: 'pack', opts: () => [['clear', `Clear: see the music (${clearIds.length})`], ['best', `Dreamy (${dreamy().length})`], ['mix', 'Both'],
     ['all', `Everything (${clearIds.length + Object.keys(allPresets).length})`], ['fav', `♥ Loved (${favs.size})`]],
     after: () => { bag = []; if (settings.pack === 'fav' && !favs.size) toast('Nothing loved yet: tap ♡ Love it on looks you like'); next(); } },
-  's-quality': { key: 'quality', opts: () => [['low', 'Smooth · saves battery'], ['mid', 'Balanced'], ['high', 'Crisp']], after: size },
+  's-quality': { key: 'quality', opts: () => [['auto', 'Automatic'], ['low', 'Smooth · saves battery'], ['mid', 'Balanced'], ['high', 'Crisp']], after: size },
   's-asource': { key: 'asource', opts: () => [['phone', 'What my phone plays'], ['mic', 'The microphone (music in the room)']], after: applyAndroidSource },
   's-delay': { key: 'delay', opts: () => [['auto', ANDROID ? `Automatic (${btRoute ? 'Bluetooth: 0.2 s' : 'none now'})` : 'None'], [100, '0.1 s'], [200, '0.2 s'], [300, '0.3 s'], [450, '0.45 s']] },
 };
@@ -517,6 +547,9 @@ $('s-captions').checked = settings.captions;
 $('s-captions').onchange = () => { settings.captions = $('s-captions').checked; store.set('captions', settings.captions); };
 $('s-titles').checked = settings.titles;
 $('s-titles').onchange = () => { settings.titles = $('s-titles').checked; store.set('titles', settings.titles); refreshTitlesHint(); };
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('install-row').hidden = false; });
+$('s-install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch {} installEvt = null; $('install-row').hidden = true; };
 $('s-unhide').onclick = () => { hidden.clear(); store.set('hidden', []); counts(); toast('All looks are back'); };
 $('s-source').onclick = () => { closeSheet(); disconnectStream(); demo = false; openStart(); };
 $('share-link').onclick = async (e) => {
@@ -580,7 +613,9 @@ function init() {
   loadPresetLibs();
   createViz();
   const last = store.get('last', null);
-  const first = last && exists(last) && !hidden.has(last) && pool().includes(last) ? last : nextFromBag();
+  // First ever open: the most obviously musical look. After that, where you left off.
+  const first = last && exists(last) && !hidden.has(last) && pool().includes(last) ? last
+    : last === null && pool().includes('clear:bars') ? 'clear:bars' : nextFromBag();
   show(first, 0);
   updateCycle(); counts(); renderChips();
   $('src-row').hidden = ANDROID; $('android-src').hidden = !ANDROID;
@@ -589,6 +624,8 @@ function init() {
   // Extra2 loads deferred; fold it in once it arrives.
   window.addEventListener('load', () => { const n = Object.keys(allPresets).length; loadPresetLibs(); renderChips(); log('presets', n, '->', Object.keys(allPresets).length); });
   requestAnimationFrame(frame);
+  // Installable and usable offline (not inside the Android app, which has its own copy).
+  if (!ANDROID && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   if (ANDROID) {
     begin(); if (settings.asource === 'mic') applyAndroidSource();
     try { const j = window.GlowAudio.nowPlaying && window.GlowAudio.nowPlaying(); if (j) window.glowNowPlaying(JSON.parse(j)); } catch {}

@@ -11,9 +11,9 @@ uniform vec2 uRes;
 uniform float uTime, uBass, uMid, uTreb, uLevel, uBeat, uPitch, uTravel, uFrame, uBassHit, uHit;
 in vec2 vUv; out vec4 o;
 float asp() { return uRes.x / uRes.y; }
-float spec(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., .125)).r; }
-float peak(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., .375)).r; }
-float wav(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 255. / 256. + .5 / 256., .625)).r; }
+float spec(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., .5 / 6.)).r; }
+float peak(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., 1.5 / 6.)).r; }
+float wav(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 255. / 256. + .5 / 256., 2.5 / 6.)).r; }
 vec3 pal(float x) { x = clamp(x, 0., 1.);
   vec3 a = vec3(1., .22, .45), b = vec3(.68, .3, 1.), c = vec3(.2, .82, 1.);
   return x < .5 ? mix(a, b, x * 2.) : mix(b, c, x * 2. - 1.); }
@@ -174,6 +174,19 @@ void main() {
   float k = .985 - .02 * uBeat;
   o = vec4(max(col, prev(uncentre(p * k)) * .9), 1.);
 }` },
+    { id: 'stereo', name: 'Stereo Scope', stereo: true, tags: ['〰 left and right channels traced against each other', '↕ a tall line = sound in the centre', '↔ wide shapes = wide stereo'], frag: `
+void main() {
+  vec2 p = centred(); float d = 1e9;
+  vec2 a = vec2(0.);
+  for (int i = 0; i < 256; i += 2) {
+    float l = texelFetch(uData, ivec2(i, 3), 0).r, r = texelFetch(uData, ivec2(i, 4), 0).r;
+    vec2 b = vec2(l - r, l + r) * .42;
+    if (i > 0) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0., 1.); d = min(d, length(pa - ba * h)); }
+    a = b;
+  }
+  vec3 col = pal(uPitch) * (smoothstep(.005, 0., d) + .35 * exp(-d * 60.)) * 1.3;
+  o = vec4(max(col, prev(uncentre(p * .99)) * .86), 1.);
+}` },
   ];
 
   const VERT = `#version 300 es
@@ -187,7 +200,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
   let gl = null, cv = null, copyProg = null, buf = null, dataTex = null, progs = {};
   let tex = [], fbo = [], snapTex = null, snapFbo = null, front = 0, w = 0, h = 0;
   let current = null, switchT = -1e9, travel = 0, lastT = 0, frameNo = 0;
-  const data = new Float32Array(256 * 4);
+  const data = new Float32Array(256 * 6);
   const FADE = 900;
 
   function shader(type, src) {
@@ -231,7 +244,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     copyProg = program(COPY);
     dataTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, dataTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 256, 4, 0, gl.RED, gl.FLOAT, data);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 256, 6, 0, gl.RED, gl.FLOAT, data);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     resize();
@@ -263,9 +276,9 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     const dt = Math.min(0.1, (t - (lastT || t)) / 1000); lastT = t; frameNo++;
     travel = (travel + dt * (0.03 + 0.3 * S.level + 0.5 * (S.hit || 0) + 0.25 * S.beat)) % 1000;
     data.fill(0);
-    data.set(S.spec, 0); data.set(S.peaks, 256); data.set(S.wave, 512);
+    data.set(S.spec, 0); data.set(S.peaks, 256); data.set(S.wave, 512); data.set(S.waveL || S.wave, 768); data.set(S.waveR || S.wave, 1024);
     gl.bindTexture(gl.TEXTURE_2D, dataTex);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 4, gl.RED, gl.FLOAT, data);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 6, gl.RED, gl.FLOAT, data);
     const { p, u } = prog(current), back = 1 - front;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[back]); gl.viewport(0, 0, w, h);
     gl.useProgram(p);

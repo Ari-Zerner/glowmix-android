@@ -79,7 +79,7 @@ def browser_mode(b, url):
     p.keyboard.press('l'); p.wait_for_timeout(300)
     check('browser: L opens the look picker on Clear', p.is_visible('#picker') and p.locator('#pk-grid .pk').count() == p.evaluate('GlowClear.LOOKS.length'))
     p.click('#pk-tabs .chip:nth-child(2)'); p.wait_for_timeout(300)
-    check('browser: Dreamy tab lists the MilkDrop looks', p.locator('#pk-grid .pk').count() >= 245)
+    check('browser: Dreamy tab lists the MilkDrop looks', p.locator('#pk-grid .pk').count() >= 150)
     p.fill('#pk-search', 'bass'); p.wait_for_timeout(300)
     n = p.locator('#pk-grid .pk').count(); check('browser: search finds looks by what moves them', 5 < n < 378, f'n={n}')
     p.fill('#pk-search', ''); p.click('#pk-tabs .chip:nth-child(2)'); p.wait_for_timeout(200)

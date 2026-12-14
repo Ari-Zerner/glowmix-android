@@ -113,6 +113,12 @@ look has one colour.</li>
       ['Turning faster', 'louder music'],
       ['A bloom of echoes outward', 'a beat'],
     ]],
+    stereo: ['A goniometer, the meter sound engineers use to see stereo: the left channel against the right.', [
+      ['A tall vertical line', 'sound coming equally from both speakers (the voice, the bass)'],
+      ['A line leaning left or right', 'an instrument panned to one side'],
+      ['Wide, loopy shapes', 'wide stereo: reverb, spread synths, crowd noise'],
+      ['A bigger shape', 'louder music'],
+    ]],
   };
   const table = (rows) => '<table class="seehear"><tr><th>You see</th><th></th><th>You hear</th></tr>' +
     rows.map(([see, hear]) => `<tr><td>${esc(see)}</td><td class="arrow">←</td><td>${esc(hear)}</td></tr>`).join('') + '</table>';
