@@ -58,7 +58,7 @@ vec2 gravRes() { return tall() ? uRes.yx : uRes; }
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
   // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it (Ari 7014).
-  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire']);
+  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire', 'rain']);
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
     waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
   let palOverride = null; const lookPal = {};
@@ -605,6 +605,41 @@ void main() {
     col += pal(.75) * smoothstep(.006, 0., length(p - ep)) * (1. - e.y / 2.) * 1.5;
   }
   o = vec4(max(col, prev(vUv) * .35), 1.);
+}` },
+    { id: 'rain', name: 'Rain on Glass', pal: 'neon', tags: ['🌃 blurry lights behind the glass, one per pitch: louder → brighter', '💧 every note lands a raindrop on the window', '📏 stronger notes → bigger drops'], frag: `
+void main() {
+  vec2 p = centred(), F = fitScale() * .5; vec3 col = vec3(.006, .008, .02);
+  for (int i = 0; i < 14; i++) {
+    float fi = float(i), b = (fi + .5) / 14., v = spec(b);
+    vec2 c = vec2((fract(fi * .618 + .1) - .5) * 1.8 * F.x, (fract(fi * .382 + .3) - .5) * 1.6 * F.y);
+    float r = length(p - c), R = .07 + .06 * fract(fi * .77);
+    col += pal(b) * (smoothstep(R, R * .8, r) * (.05 + .55 * v) + smoothstep(.012, 0., abs(r - R)) * .12 * v);
+  }
+  for (int i = 0; i < 24; i++) {
+    vec3 n = note(i); if (n.z < .01) break; if (n.y > 4.) continue;
+    vec2 c = vec2((n.x - .5) * 1.8 * F.x, (fract(n.x * 3.7 + n.z * 5.3) - .35) * 1.5 * F.y - n.y * n.y * .03);
+    float R = .009 + .016 * n.z, r = length((p - c) * vec2(1., .85)), life = 1. - n.y / 4.;
+    col = mix(col, vec3(.015) + pal(n.x) * .3, smoothstep(R, R * .7, r) * .85 * life);
+    col += vec3(1.) * smoothstep(R * .45, 0., length(p - c - vec2(-R * .3, R * .35))) * .8 * life;
+    col += pal(n.x) * smoothstep(.0035, 0., abs(r - R)) * .6 * life;
+  }
+  o = vec4(max(col, prev(vUv) * .55), 1.);
+}` },
+    { id: 'pendulum', name: 'Pendulum Wave', pal: 'glow', tags: ['⏱ a pendulum per pitch, low notes left, each timed to the beat a little faster than the last', '📏 louder → that pendulum swings wider', '🌀 over a few bars they fall into patterns and back into line'], frag: `
+void main() {
+  vec2 q = grav(), G = gravRes(); float A = G.x / G.y; vec2 p = vec2(q.x * A, q.y);
+  vec3 col = vec3(0); float N = clamp(floor(A * 14.), 12., 24.);
+  for (int i = 0; i < 24; i++) {
+    float fi = float(i); if (fi >= N) break;
+    float b = (fi + .5) / N, v = spec(b), x = b * A;
+    // Pendulum i makes (12 + i) swings every 16 beats, so they line up again every 16 beats.
+    float y = .5 + (.07 + .33 * v) * sin(6.28318 * uDance * (12. + fi) / 16.);
+    float R = min(.016 + .016 * v, A / N * .42), db = length(p - vec2(x, y));
+    col += vec3(.35) * smoothstep(.0022, 0., abs(p.x - x)) * step(y, q.y) * step(q.y, .96) * .5;
+    col += pal(b) * (smoothstep(R, R * .7, db) * (.6 + .8 * v) + exp(-db / R * 1.4) * .35 * v);
+  }
+  col += vec3(.5) * smoothstep(.004, 0., abs(q.y - .96)) * .5;
+  o = vec4(max(col, prev(vUv) * .6), 1.);
 }` },
     { id: 'city', name: 'Night City', pal: 'neon', tags: ['🏙 a building per pitch, low notes left', '🪟 louder → more windows light up', '🥁 beats → the sky flashes'], frag: `
 void main() {

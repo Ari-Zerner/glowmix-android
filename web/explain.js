@@ -237,6 +237,17 @@ look has one colour.</li>
       ['An ember drifting up', 'a note starting'],
       ['Flames flickering faster', 'louder music'],
     ]],
+    rain: ['A rainy window at night: blurry city lights behind the glass, raindrops landing on it.', [
+      ['A light behind the glass brightening', 'its pitch getting louder (each light has its own pitch)'],
+      ['A raindrop landing', 'a note starting (low notes left, high notes right)'],
+      ['A big drop', 'a strong note'],
+      ['Drops sliding down', 'time passing since that note'],
+    ]],
+    pendulum: ['A row of pendulums, one per pitch, each timed to the beat a little faster than its neighbour, so together they make waves and patterns.', [
+      ['A pendulum swinging wider', 'its pitch getting louder (low notes on the left)'],
+      ['The swinging speeding up or slowing', 'the song\'s tempo'],
+      ['All the pendulums lining up again', 'every 16 beats'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],
