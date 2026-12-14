@@ -58,7 +58,7 @@ vec2 gravRes() { return tall() ? uRes.yx : uRes; }
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
   // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it (Ari 7014).
-  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire', 'rain', 'tree', 'dandelion', 'lanterns']);
+  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire', 'rain', 'tree', 'dandelion', 'lanterns', 'globe']);
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
     waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
   let palOverride = null; const lookPal = {};
@@ -730,6 +730,48 @@ void main() {
     col += pal(b) * (smoothstep(.004, 0., d) * (.4 + .9 * v) + exp(-d * 90.) * .25 * v) * (1. + .6 * uBeat);
   }
   o = vec4(max(col, prev(vUv) * .55), 1.);
+}` },
+    { id: 'globe', name: 'Snow Globe', pal: 'ice', tags: ['❄️ louder → the snow swirls faster', '🥁 bass hits → the globe gets shaken', '🌈 the glow inside = the main pitch'], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p), R = .4;
+  vec3 col = vec3(0);
+  if (r < R) {
+    col = mix(vec3(.012, .018, .05), pal(uPitch) * (.22 + .15 * uLevel), smoothstep(R * .9, 0., length(p - vec2(0., -.18))));
+    // A little cottage and two trees on a snowy mound.
+    float ground = p.y + .26 - .04 * cos(p.x * 6.);
+    vec2 h = p - vec2(.02, -.2); float house = max(abs(h.x) - .05, abs(h.y) - .035), roof = max(abs(h.x) * .8 + h.y - .09, -h.y + .035);
+    float tree = min(max(abs(p.x + .12) * 2.6 + p.y + .1, -p.y - .24), max(abs(p.x - .14) * 2.6 + p.y + .13, -p.y - .25));
+    float solid = min(min(house, roof), tree);
+    col = mix(col, vec3(.02, .025, .05), step(solid, 0.));
+    col += pal(uPitch) * step(max(abs(h.x - .018) - .012, abs(h.y + .003) - .012), 0.) * (.7 + .6 * uBeat);   // a lit window
+    col = mix(col, vec3(.75, .8, .9) * (.5 + .3 * uLevel), step(ground, 0.));
+    // Snow: three layers of fixed flakes; how far they've fallen and swirled is the music so far.
+    for (int L = 0; L < 3; L++) {
+      float fl = float(L), sc = 14. + fl * 9.;
+      vec2 g = p * sc + vec2(sin(uTravel * (3. + fl) + p.y * 4.) * 1.2, uTravel * (10. + fl * 4.) - uBassHit * 2.);
+      vec2 id = floor(g), f = fract(g) - .5 - (vec2(hash(id), hash(id + 3.1)) - .5) * .6;
+      float flake = smoothstep(.12 - fl * .02, 0., length(f)) * step(.55, hash(id + 7.));
+      col += vec3(.9, .95, 1.) * flake * (.45 + .25 * fl) * step(0., ground);
+    }
+    col += vec3(1.) * pow(max(0., 1. - length(p - vec2(-.15, .2)) / .12), 3.) * .25;   // glass highlight
+  }
+  col += pal(uPitch) * smoothstep(.008, 0., abs(r - R)) * (.35 + .4 * uBeat);
+  vec2 bp = p - vec2(0., -R - .02);
+  col = mix(col, vec3(.12, .07, .05) + pal(uPitch) * .05, step(max(abs(bp.x) - .26 + bp.y * .4, abs(bp.y) - .04), 0.));
+  o = vec4(col, 1.);
+}` },
+    { id: 'mosaic', name: 'Sound Mosaic', pal: 'glow', tags: ['🔲 64 tiles, one per pitch: low notes at the bottom left, high at the top right', '📏 louder → that tile grows and glows', '🥁 beats → the tiles turn'], frag: `
+void main() {
+  vec2 p = centred() / .84 + .5; vec3 col = vec3(0);
+  if (p.x > 0. && p.x < 1. && p.y > 0. && p.y < 1.) {
+    vec2 g = p * 8., id = floor(g), f = fract(g) - .5;
+    float b = (id.y * 8. + id.x + .5) / 64., v = spec(b);
+    float a = .785 * smoothstep(.0, 1., fract(uDance)) * step(.5, mod(id.x + id.y, 2.)), ca = cos(a), sa = sin(a);
+    f = mat2(ca, -sa, sa, ca) * f;
+    float s = .12 + .3 * v, d = max(abs(f.x), abs(f.y)) - s;
+    col = pal(b) * (smoothstep(.02, -.02, d) * (.25 + 1.1 * v) + exp(-max(d, 0.) * 14.) * .3 * v);
+  }
+  o = vec4(max(col, prev(vUv) * .5), 1.);
 }` },
     { id: 'city', name: 'Night City', pal: 'neon', tags: ['🏙 a building per pitch, low notes left', '🪟 louder → more windows light up', '🥁 beats → the sky flashes'], frag: `
 void main() {

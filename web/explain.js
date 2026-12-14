@@ -276,6 +276,18 @@ look has one colour.</li>
       ['Quick, fine ripples', 'high notes'],
       ['All the threads glowing', 'a beat'],
     ]],
+    globe: ['A snow globe with a little cottage inside. The music keeps the snow swirling.', [
+      ['Snow swirling faster', 'louder music'],
+      ['The snow jolted upward, as if shaken', 'bass hits and kick drums'],
+      ['The window and the glow changing colour', 'the main pitch of the sound'],
+      ['The window flashing', 'a beat'],
+    ]],
+    mosaic: ['A grid of 64 tiles, one per pitch, read like a page: low notes at the bottom left, high notes at the top right.', [
+      ['A tile growing and glowing', 'its pitch getting louder'],
+      ['Every other tile turning', 'the beat'],
+      ['The bottom rows lit', 'bass and low voices'],
+      ['The top rows lit', 'cymbals and bright sounds'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],
