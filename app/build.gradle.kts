@@ -4,11 +4,11 @@ plugins {
 }
 android {
     namespace = "com.arizerner.glowmix"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.arizerner.glowmix"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 36
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "0.1"
     }
