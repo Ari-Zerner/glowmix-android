@@ -258,6 +258,13 @@ look has one colour.</li>
       ['A seed round the head glowing', 'its pitch sounding (low at the bottom, high at the top)'],
       ['The head puffing up', 'bass and kick drums'],
     ]],
+    shape: ['One shape that changes with the sound: the higher the sound, the more sides it has.', [
+      ['A triangle or square', 'low sounds: bass, low voices'],
+      ['Many sides, nearly round', 'high sounds: bright instruments, cymbals'],
+      ['The shape growing', 'bass and kick drums'],
+      ['A brighter outline', 'a beat'],
+      ['The shape turning faster', 'louder music'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],

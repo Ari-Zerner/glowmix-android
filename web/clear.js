@@ -420,7 +420,7 @@ void main() {
     float x0 = (.08 + .84 * n.x) * A, top = .35 + .3 * n.z, rise = .28;
     vec3 c = pal(n.x);
     if (n.y < rise) { float u = n.y / rise; vec2 sh = vec2(x0, top * u * (2. - u)); col += c * smoothstep(.007, 0., length(p - sh)) * 1.4; continue; }
-    float tb = n.y - rise, R = tb * (.22 + .3 * n.z) / (1. + tb * 2.), fade = exp(-tb * 1.8);
+    float tb = n.y - rise, R = tb * (.22 + .3 * n.z) / (1. + tb * 2.), fade = exp(-tb * 1.8) * smoothstep(32., 22., float(i));
     vec2 ctr = vec2(x0, top);
     if (length(p - ctr) > R + .05 + .1 * tb * tb) continue;
     for (int k = 0; k < 12; k++) {
@@ -441,7 +441,7 @@ void main() {
     vec3 n = note(i); if (n.z < .01) break;
     // Where a star sits comes from its note alone: pitch across, and a height worked out from pitch and strength.
     vec2 sp = vec2((n.x - .5) * 1.8 * F.x, (fract(n.x * 7.31 + n.z * 3.17) - .5) * 1.7 * F.y);
-    float life = exp(-n.y * .6), d = length(p - sp); vec3 c = pal(n.x);
+    float life = exp(-n.y * .6) * smoothstep(24., 16., float(i)), d = length(p - sp); vec3 c = pal(n.x);
     col += c * (smoothstep(.005 + .01 * n.z, 0., d) * 1.5 + exp(-d * 60.) * .5) * life;
     col += c * life * (exp(-abs(p.x - sp.x) * 500.) + exp(-abs(p.y - sp.y) * 500.)) * exp(-d * 22.) * (.3 + .9 * uTreb);
     if (lastA < 2.5 && n.y < 2.5) col += c * smoothstep(.0025, 0., seg(p, sp, lastP)) * .4 * exp(-max(n.y, lastA) * .9);
@@ -618,7 +618,7 @@ void main() {
   for (int i = 0; i < 24; i++) {
     vec3 n = note(i); if (n.z < .01) break; if (n.y > 4.) continue;
     vec2 c = vec2((n.x - .5) * 1.8 * F.x, (fract(n.x * 3.7 + n.z * 5.3) - .35) * 1.5 * F.y - n.y * n.y * .03);
-    float R = .009 + .016 * n.z, r = length((p - c) * vec2(1., .85)), life = 1. - n.y / 4.;
+    float R = .009 + .016 * n.z, r = length((p - c) * vec2(1., .85)), life = (1. - n.y / 4.) * smoothstep(24., 16., float(i));
     col = mix(col, vec3(.015) + pal(n.x) * .3, smoothstep(R, R * .7, r) * .85 * life);
     col += vec3(1.) * smoothstep(R * .45, 0., length(p - c - vec2(-R * .3, R * .35))) * .8 * life;
     col += pal(n.x) * smoothstep(.0035, 0., abs(r - R)) * .6 * life;
@@ -681,11 +681,22 @@ void main() {
     float sa = -1.5708 + n.x * 3.14159 * (fract(n.z * 9.1) > .5 ? 1. : -1.);
     vec2 st = hc + vec2(cos(sa), sin(sa)) * R;
     vec2 sp = st + vec2(n.y * (.18 + .1 * n.z), n.y * .07 + .03 * sin(n.y * 3. + n.x * 20.));
-    float life = 1. - n.y / 4., ds = length(p - sp);
+    float life = (1. - n.y / 4.) * smoothstep(24., 16., float(i)), ds = length(p - sp);
     col += pal(n.x) * (smoothstep(.014, .004, ds) * .9 + exp(-ds * 40.) * .25) * life;
     col += vec3(.6) * smoothstep(.002, 0., seg(p, sp, sp - vec2(.0, .03))) * life * .5;
   }
   o = vec4(max(col, prev(vUv) * .6), 1.);
+}` },
+    { id: 'shape', name: 'Shape Shifter', pal: 'neon', tags: ['🔺 low sounds → few sides (a triangle); high sounds → many (nearly a circle)', '🥁 bass → it grows', '🌀 its past shapes stream outward'], frag: `
+float side(float a, float n) { float s = 6.28318 / n; return cos(s * .5) / cos(mod(a, s) - s * .5); }
+void main() {
+  vec2 p = centred(); float r = length(p), a = atan(p.y, p.x) + uTravel * 2.;
+  float nf = 3. + uPitch * 7., n0 = floor(nf), t = smoothstep(.2, .8, fract(nf));
+  float rr = mix(side(a, n0), side(a, n0 + 1.), t);
+  float R = .15 + .13 * uBass + .07 * uBassHit, e = r - R * rr;
+  vec3 c = pal(uPitch);
+  vec3 col = c * (smoothstep(.007, .0, abs(e)) * (1. + uBeat) + exp(-abs(e) * 40.) * .35) + c * step(e, 0.) * (.06 + .12 * uLevel);
+  o = vec4(max(col, prev(uncentre(p * .975)) * .86), 1.);
 }` },
     { id: 'city', name: 'Night City', pal: 'neon', tags: ['🏙 a building per pitch, low notes left', '🪟 louder → more windows light up', '🥁 beats → the sky flashes'], frag: `
 void main() {
