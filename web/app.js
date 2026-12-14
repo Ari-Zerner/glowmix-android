@@ -368,7 +368,7 @@ function openInfo(id = current, from = null) {
   $('info-title').textContent = lookName(id);
   const body = $('info-body');
   const L = isClear(id) ? CL.look(id.slice(6)) : null;
-  body.innerHTML = (L ? window.GlowExplain.clear(L) : window.GlowExplain.dreamy(id, allPresets[id] || {}, { tags: reactTags(id) }));
+  body.innerHTML = (L ? window.GlowExplain.clear(L) : window.GlowExplain.dreamy(id, allPresets[id] || {}, { tags: reactTags(id), r: (looks[id] && looks[id].r) || [] }));
   const bar = el('div', null, 'info-actions');
   if (id !== current) { const b = el('button', '▶ Show this look', 'small'); b.onclick = () => { show(id); closeSheet(); }; bar.appendChild(b); }
   const f = el('button', favs.has(id) ? '♥ Loved' : '♡ Love it', 'small'); f.onclick = () => { toggleFav(id); f.textContent = favs.has(id) ? '♥ Loved' : '♡ Love it'; };
@@ -439,8 +439,17 @@ for (const c of [canvas, canvas2]) {
     if (Math.abs(dx) < 12 && Math.abs(dy) < 12) { if ($('ui').hidden) showUI(); else hideUI(); }
   });
 }
-document.addEventListener('mousemove', () => { if (!ANDROID && started && !anySheet()) showUI(); });
-$('ui').addEventListener('pointerdown', () => showUI());
+// A real mouse moving shows the controls; phones send a fake mousemove with every tap, which must not undo a tap-to-hide.
+let lastMouse = null;
+document.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || !started || anySheet()) return;
+  const moved = lastMouse && Math.hypot(e.clientX - lastMouse.x, e.clientY - lastMouse.y) > 4;
+  lastMouse = { x: e.clientX, y: e.clientY };
+  if (moved && $('ui').hidden) showUI();
+});
+// Taps on the controls keep them up; a tap on empty space (the picture, or the bare bands behind the buttons) hides them.
+$('ui').addEventListener('pointerdown', (e) => { if (e.target.closest('button, a, input, .np')) showUI(); });
+$('ui').addEventListener('click', (e) => { if (!e.target.closest('button, a, input, .np, .reacts')) hideUI(); });
 
 $('b-next').onclick = () => { next(); showUI(); };
 $('e-next').onclick = () => { next(); showUI(); };

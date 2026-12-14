@@ -27,49 +27,84 @@ look has one colour.</li>
 <li><b>Colour means pitch.</b> Pink is low, purple middle, blue high, in every clear look.</li>
 </ul>`;
 
+  // What you see <- what you hear, per clear look.
   const CLEAR = {
-    bars: `<p>The classic graphic equaliser. The 64 bands are read across 48 bars, low notes on the left. A bar's height is
-that band's level; the white cap is its peak, which hangs and then falls. The faint reflection is the same bar at
-30% height. A beat washes a little colour up from the bottom. Each frame keeps half of the last one, which softens
-the motion without smearing it.</p>`,
-    centre: `<p>The spectrum folded in half: bass in the middle, highs out at both edges, each bar growing up and down from
-the centre line. Folding puts the most active part of most music (the kick and bass) front and centre, so the
-middle pumps with the rhythm while the edges shimmer with cymbals and voices.</p>`,
-    ring: `<p>The spectrum bent into a circle: the angle from the bottom is pitch (bass at the bottom, highs at the top,
-mirrored left and right). The ring's radius swells with the bass level and kicks out on beats. Each frame the
-previous picture is scaled up by 1.6% and dimmed to 86%, so loud moments leave rings drifting outward.</p>`,
-    scope: `<p>An oscilloscope: the raw sound wave, drawn left to right across the screen (the newest ~21 ms of audio, at
-256 points). Low notes are slow, wide waves; high notes are tight wiggles; a loud kick bends the whole line. Line
-thickness is measured at right angles to the curve, so steep parts don't thin out. Old frames drift away from the
-centre and fade, leaving a glowing wake.</p>`,
-    circle: `<p>The sound wave wrapped around a circle (mirrored so the ends meet). The circle's size follows the bass, the
-wave's height follows loudness, and each frame the old picture is rotated a little (faster when the mids are busy)
-and scaled outward, so the circle leaves a spiral of echoes.</p>`,
-    bloom: `<p>The centre disc's radius is the bass level, so you can see every kick and bass note as a swell. On a beat a
-thin ring is drawn at the disc's edge; the feedback (the old frame scaled up 3.8% each frame) carries it outward,
-so each beat becomes a ring flying off. Random sparkles, more of them the louder the highs, cover the outer area.</p>`,
-    tunnel: `<p>A small square is redrawn at the centre every frame with brightness from loudness, much brighter on a
-beat. The previous frame is scaled up by 1.2% to 5% (faster when louder), so every square streams outward:
-a tunnel whose bright rings are the beats and whose speed is the volume.</p>`,
-    waterfall: `<p>A spectrogram. Each frame the newest spectrum is painted as a thin line at the bottom (pitch left to right,
-brightness = level) and everything above moves up two pixels. The screen becomes a picture of the last several
-seconds of the song: drums are vertical stripes, sustained notes horizontal lines, a chord a stack of them.</p>`,
-    stars: `<p>Five layers of stars on a grid, each layer zooming toward you and recycled when it passes. How fast you travel
-is the overall loudness plus a push on beats. Each star is assigned a random pitch band and glows (and grows) with
-that band's level, in that band's colour, so a hi-hat lights up the blue stars and a bass line the pink ones.</p>`,
-    hifi: `<p>A 90s hi-fi spectrum display: 16 columns (low to high), each with 18 LED segments. The lit height is the
-band's level, segments go green, then yellow (60%), then red (83%), and the peak segment stays lit as it falls.
-This look breaks the colour = pitch rule on purpose: here colour means loudness, as on the real thing.</p>`,
-    ridges: `<p>Stacked ridge lines, like the cover of Joy Division's <i>Unknown Pleasures</i> (itself a plot of a pulsar).
-Every sixth frame the current spectrum is drawn as a line, bass in the middle and highs fading toward the edges,
-and the whole picture scrolls up. The area under the newest line is painted black, so fresh peaks hide the older
-lines behind them, which is what gives the depth.</p>`,
+    bars: ['A graphic equaliser: the music split by pitch, low notes on the left, high on the right.', [
+      ['A bar shooting up on the far left', 'a kick drum or bass note'],
+      ['Bars in the middle rising and falling', 'voices, guitars, keys'],
+      ['Bars on the far right flickering', 'cymbals, hi-hats, the "s" in singing'],
+      ['The white caps hanging, then falling', 'the loudest moment each pitch just had'],
+      ['A colour wash rising from the bottom', 'a beat'],
+    ]],
+    centre: ['The same equaliser folded in half: the bass sits in the middle and pumps; the edges shimmer with the highs.', [
+      ['The middle swelling up and down', 'kick drum and bass'],
+      ['The bars further out moving', 'voices and instruments'],
+      ['The outer edges flickering', 'cymbals and hi-hats'],
+    ]],
+    ring: ['The equaliser bent into a circle: low notes at the bottom, high notes at the top.', [
+      ['Spikes at the bottom of the ring', 'bass'],
+      ['Spikes climbing round the sides', 'middle pitches: voices, instruments'],
+      ['Spikes near the top', 'the highest sounds'],
+      ['The whole ring growing', 'how much bass there is'],
+      ['A ring breaking away and drifting outward', 'a loud moment'],
+    ]],
+    scope: ['The sound wave itself, as an oscilloscope draws it: the line is the actual vibration of the speaker.', [
+      ['Big, slow curves', 'bass and low notes'],
+      ['Tight, fast wiggles', 'high notes'],
+      ['The line jumping hard', 'a loud hit'],
+      ['A flat line', 'silence'],
+      ['Its colour', 'whether the music is mostly low (pink) or high (blue) right now'],
+    ]],
+    circle: ['The sound wave wrapped into a circle, leaving a spiral of echoes behind it.', [
+      ['The circle\'s outline wriggling', 'the sound wave itself'],
+      ['The circle growing', 'bass'],
+      ['The echoes turning faster', 'busy mid-range: voices, guitars, synths'],
+    ]],
+    bloom: ['A glowing centre that breathes with the bass and throws a ring for every beat.', [
+      ['The centre swelling', 'kick drum and bass'],
+      ['A ring flying out to the edge', 'a beat'],
+      ['Sparkles around the outside', 'hi-hats and cymbals'],
+      ['The centre\'s colour warming or cooling', 'how busy the middle of the music is'],
+    ]],
+    tunnel: ['Flying down a tunnel: every beat is a bright ring coming at you.', [
+      ['A bright ring', 'a beat'],
+      ['Flying faster', 'louder music'],
+      ['Dim, steady walls', 'the music between beats'],
+      ['The rings\' colour', 'whether the music is mostly low (pink) or high (blue)'],
+    ]],
+    waterfall: ['A picture of the song so far: each moment is painted at the bottom and scrolls up.', [
+      ['Left to right', 'low to high pitch'],
+      ['A short bright stripe', 'a drum hit'],
+      ['A long line', 'a held note'],
+      ['Several lines stacked', 'a chord'],
+      ['A dark gap', 'a quiet moment or a break'],
+    ]],
+    stars: ['Flying through stars, where every star belongs to one pitch.', [
+      ['Flying faster', 'louder music'],
+      ['Pink stars brightening', 'bass notes'],
+      ['Blue stars brightening', 'high notes'],
+      ['All the stars flaring', 'a beat'],
+    ]],
+    hifi: ['A 90s hi-fi display: one column of lights per pitch range, low notes on the left.', [
+      ['A column lighting up', 'that pitch range playing'],
+      ['Lights reaching yellow, then red', 'that pitch getting loud'],
+      ['A single light floating above a column', 'the loudest that pitch just was'],
+    ]],
+    ridges: ['A mountain range of moments, like the Joy Division album cover: each line is the music an instant ago.', [
+      ['The peak in the middle', 'bass'],
+      ['Ripples further out', 'higher notes'],
+      ['A tall new ridge hiding the ones behind', 'a loud moment'],
+      ['Lines marching back into the distance', 'time passing'],
+    ]],
   };
+  const table = (rows) => '<table class="seehear"><tr><th>You see</th><th></th><th>You hear</th></tr>' +
+    rows.map(([see, hear]) => `<tr><td>${esc(see)}</td><td class="arrow">←</td><td>${esc(hear)}</td></tr>`).join('') + '</table>';
 
   function clear(look) {
-    return `<p class="tagline">${look.tags.map(esc).join(' · ')}</p>${CLEAR[look.id] || ''}
-<h3>How Glowmix listens</h3>${LISTEN}
-${details('The shader (GLSL)', code(look.frag))}`;
+    const [intro, rows] = CLEAR[look.id] || ['', []];
+    return `<p class="lede2">${esc(intro)}</p>${table(rows)}
+<p class="hint">Colour means pitch in every Clear look: pink low, purple middle, blue high.</p>
+${details('Under the hood', `<h3>How Glowmix listens</h3>${LISTEN}<h3>The shader (GLSL)</h3>${code(look.frag)}`)}`;
   }
 
   // ---------- MilkDrop ----------
@@ -117,33 +152,49 @@ levels (1 = average), and <code>bass_att</code> etc. are smoothed versions.</li>
     const shaderMusic = ['warp', 'comp'].filter((k) => typeof p[k] === 'string' && BAND_RE.test(p[k]));
     const bv = p.baseVals || {};
     let h = '';
-    if (look && look.tags.length) h += `<p class="tagline">${look.tags.map(esc).join(' · ')}</p>`;
-    h += `<p>Originally <b>${esc(title.trim())}</b>${author ? ` by <b>${esc(author.replace(/^[_$\s]+/, '').trim())}</b>` : ''}.
-The name above is Glowmix's, picked from how it looks; the tags come from reading its equations.</p>`;
-    h += '<h3>What the music drives</h3>';
-    const still = look && look.tags.some((t) => t.startsWith('🌊'));
-    if (mus.length && still) h += `<p>Some lines below read the music, but Glowmix couldn't trace them to anything you'd see
-move (they feed values the preset may barely use), which is why its tag says it moves by itself.</p>`;
-    if (mus.length) h += `<p>These lines read the music (directly, or through a variable that does):</p>` +
-      `<pre class="code">${mus.slice(0, 40).map((s) => `<span class="where">${esc(s.where)}</span>  ${esc(s.s)}`).join('\n')}${mus.length > 40 ? `\n… ${mus.length - 40} more` : ''}</pre>`;
-    else h += '<p>No equation reads the music levels directly.</p>';
-    if (shaderMusic.length) h += `<p>Its ${shaderMusic.join(' and ')} shader also reads the levels.</p>`;
-    if (!mus.length && !shaderMusic.length) h += (bv.wave_a > 0.05 || (p.waves || []).some((w) => w && w.baseVals && w.baseVals.enabled))
-      ? '<p>It still draws the sound wave itself, so that part moves with the music.</p>'
-      : '<p>So it mostly moves by itself, on its own clock.</p>';
-    h += '<h3>Key settings</h3><table class="kv">' + BASE.filter(([k]) => k in bv).map(([k, d]) =>
+    // What you see <- what you hear, from the (band, effect) pairs tools/looks/analyze.js traced through the equations.
+    const SEE = { zoom: 'The picture zooming in or out', spin: 'The picture turning', wobble: 'The picture wobbling',
+      drift: 'The picture sliding sideways or up and down', sway: 'The centre of the motion moving', stretch: 'The picture stretching',
+      trails: 'Trails getting longer or shorter', echo: 'The mirrored echo image changing', colour: 'Colours changing',
+      waveform: 'The drawn sound wave changing', border: 'The frame round the edge pulsing', shapes: 'The drawn shapes moving or growing',
+      ribbons: 'The ribbons and lines moving', glow: 'The whole image brightening or shifting', grid: 'The grid of dots changing' };
+    const HEAR = { bass: 'bass: kick drum, bass line', mid: 'the middle: voices, guitars, synths', treb: 'highs: cymbals, hi-hats',
+      beat: 'the beat (bass, middle and highs together)' };
+    const rows = [];
+    for (const [band, eff] of (look && look.r) || []) {
+      if (band === 'sound') rows.push(['The line or shape that wriggles', 'the sound wave itself']);
+      else if (band !== 'none' && SEE[eff]) rows.push([SEE[eff], HEAR[band] || band]);
+    }
+    const own = [];
+    if (+bv.zoom > 1.005) own.push('slowly zooms in'); else if (+bv.zoom < 0.995) own.push('slowly zooms out');
+    if (Math.abs(+bv.rot || 0) > 0.005) own.push('turns');
+    if (+bv.warp > 0.5) own.push('wobbles');
+    if (+bv.decay >= 0.98) own.push('leaves long trails');
+    const still = look && (look.r || []).some(([b]) => b === 'none');
+    if (still) h += `<p class="lede2">This one barely listens: it moves on its own clock${own.length ? ` (it ${own.join(', ')})` : ''}, so the music
+changes little of what you see. Good for calm moments.</p>`;
+    else if (rows.length) h += `<p class="lede2">How it follows the music:</p>` + table(rows) +
+      (own.length ? `<p class="hint">Between hits it ${own.join(', ')} on its own.</p>` : '');
+    if (mus.length && still) h += '<p class="hint">A few of its equations read the music, but they barely change what you see.</p>';
+    h += `<p class="hint">Originally <b>${esc(title.trim())}</b>${author ? ` by <b>${esc(author.replace(/^[_$\s]+/, '').trim())}</b>` : ''}, a MilkDrop preset;
+the name above is Glowmix's.</p>`;
+    let under = '<h3>The lines that read the music</h3>';
+    if (mus.length) under += `<pre class="code">${mus.slice(0, 40).map((s) => `<span class="where">${esc(s.where)}</span>  ${esc(s.s)}`).join('\n')}${mus.length > 40 ? `\n… ${mus.length - 40} more` : ''}</pre>`;
+    else under += '<p>None read the music levels directly.</p>';
+    if (shaderMusic.length) under += `<p>Its ${shaderMusic.join(' and ')} shader also reads the levels.</p>`;
+    under += '<h3>Key settings</h3><table class="kv">' + BASE.filter(([k]) => k in bv).map(([k, d]) =>
       `<tr><td><code>${k}</code></td><td>${esc(+(+bv[k]).toFixed(3))}</td><td>${esc(d)}</td></tr>`).join('') + '</table>';
     const extras = [];
     const ns = (p.shapes || []).filter((s) => s && s.baseVals && s.baseVals.enabled).length, nw = (p.waves || []).filter((w) => w && w.baseVals && w.baseVals.enabled).length;
     if (ns) extras.push(`${ns} custom shape${ns > 1 ? 's' : ''}`); if (nw) extras.push(`${nw} custom wave${nw > 1 ? 's' : ''}`);
     if (p.warp) extras.push('a warp shader'); if (p.comp) extras.push('a composite shader');
-    if (extras.length) h += `<p>Uses ${extras.join(', ')}.</p>`;
-    h += '<h3>How MilkDrop works</h3>' + PRIMER;
+    if (extras.length) under += `<p>Uses ${extras.join(', ')}.</p>`;
+    under += '<h3>How MilkDrop works</h3>' + PRIMER;
     const codeAll = srcs.filter(([, c]) => c && c.trim()).map(([w, c]) => `// ${w}\n${stmts(c).map(tidy).join(';\n')};`).join('\n\n');
-    if (codeAll) h += details('All the equations', code(codeAll));
-    if (p.warp) h += details('Warp shader', code(p.warp));
-    if (p.comp) h += details('Composite shader', code(p.comp));
-    return h;
+    if (codeAll) under += '<h3>All the equations</h3>' + code(codeAll);
+    if (p.warp) under += '<h3>Warp shader</h3>' + code(p.warp);
+    if (p.comp) under += '<h3>Composite shader</h3>' + code(p.comp);
+    return h + details('Under the hood', under);
   }
   window.GlowExplain = { clear, dreamy, LISTEN };
 })();

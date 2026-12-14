@@ -87,7 +87,7 @@ def browser_mode(b, url):
     p.click('#pk-grid .pk:nth-child(3) .pk-info'); p.wait_for_timeout(300)
     check('browser: ⓘ opens How it works for that look', p.is_visible('#info') and p.inner_text('#info-title') == pick_name,
           f"visible={p.is_visible('#info')} title={p.inner_text('#info-title')!r} want={pick_name!r}")
-    check('browser: Dreamy explainer shows the equations', 'How MilkDrop works' in p.text_content('#info-body') and p.locator('#info-body details').count() >= 1)
+    check('browser: Dreamy explainer leads with what you see and hear, code under the hood', ('You see' in p.text_content('#info-body') or 'barely listens' in p.text_content('#info-body')) and 'How MilkDrop works' in p.text_content('#info-body details'))
     p.click('.info-actions button:has-text("Show this look")'); p.wait_for_timeout(500)
     check('browser: Show this look switches to the Dreamy engine', p.evaluate('window.__glowmix.engine') == 'dreamy' and p.evaluate('window.__glowmix.name') == pick_name and not p.is_visible('#info'))
     p.wait_for_timeout(1200)
@@ -96,7 +96,7 @@ def browser_mode(b, url):
     check('browser: I explains the current look', p.is_visible('#info') and p.inner_text('#info-title') == pick_name)
     p.keyboard.press('Escape')
     p.evaluate("window.__glowmix.show('clear:bloom', 0)"); p.keyboard.press('i'); p.wait_for_timeout(200)
-    check('browser: clear explainer covers listening and the shader', 'How Glowmix listens' in p.text_content('#info-body') and 'Bass Bloom' == p.inner_text('#info-title'))
+    check('browser: clear explainer says what you see for what you hear', 'a ring flying out' in p.text_content('#info-body').lower() and 'How Glowmix listens' in p.text_content('#info-body details') and 'Bass Bloom' == p.inner_text('#info-title'))
     p.keyboard.press('Escape')
     p.evaluate("window.__glowmix.show(%r, 0)" % first); p.wait_for_timeout(200)
     p.keyboard.press('ArrowRight'); p.wait_for_timeout(200)
@@ -161,6 +161,10 @@ def android_mode(b, url):
     p.mouse.click(200, 400); p.wait_for_timeout(100)
     check('android: tap shows controls', p.is_visible('#ui'))
     check('android: controls show the name and tags, caption steps aside', p.inner_text('#preset-name') == p.evaluate('window.__glowmix.name') and p.locator('#reacts span').count() >= 1 and not p.is_visible('#caption'))
+    p.touchscreen.tap(200, 600); p.wait_for_timeout(500)
+    check('android: tap on empty space hides controls', not p.is_visible('#ui'))
+    p.touchscreen.tap(200, 600); p.wait_for_timeout(150)
+    check('android: tap again shows them', p.is_visible('#ui'))
     b = p.evaluate('window.__glowmix.preset'); p.click('#e-next', force=True); p.wait_for_timeout(150)
     check('android: edge arrow = next look', p.evaluate('window.__glowmix.preset') != b)
     p.click('#e-prev', force=True); p.wait_for_timeout(150)
@@ -192,10 +196,28 @@ def android_mode(b, url):
     check('android: no page errors', not errs, '; '.join(errs))
     ctx.close()
 
+def phone_browser(b, url):
+    # A phone browser (not the app): taps arrive with emulated mouse events, which must not re-show the controls.
+    ctx = b.new_context(viewport={'width': 412, 'height': 915}, has_touch=True, is_mobile=True,
+                        user_agent='Mozilla/5.0 (Linux; Android 15; Pixel 7a) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36')
+    p = ctx.new_page(); errs = []
+    p.on('pageerror', lambda e: errs.append(str(e)))
+    p.goto(url, wait_until='domcontentloaded', timeout=60000)
+    p.tap('#src-demo'); wait_frames(p, 20)
+    check('phone browser: controls up after start', p.is_visible('#ui'))
+    p.touchscreen.tap(200, 600); p.wait_for_timeout(600)
+    check('phone browser: tap on empty space hides controls', not p.is_visible('#ui'))
+    p.touchscreen.tap(200, 600); p.wait_for_timeout(200)
+    check('phone browser: tap shows them again', p.is_visible('#ui'))
+    p.touchscreen.tap(206, 790); p.wait_for_timeout(600)
+    check('phone browser: tap on the bare band behind the buttons hides them', not p.is_visible('#ui'))
+    check('phone browser: no page errors', not errs, '; '.join(errs))
+    ctx.close()
+
 def main():
     srv, url = serve()
     with sync_playwright() as pw:
-        for t in (browser_mode, android_mode):
+        for t in (browser_mode, phone_browser, android_mode):
             # A fresh browser per mode: a failed mode's WebGL loop must not slow the next one down.
             b = pw.chromium.launch(args=ARGS)
             try: t(b, url)
