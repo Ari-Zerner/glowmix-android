@@ -389,35 +389,22 @@ function openInfo(id = current, from = null) {
 }
 
 // ---------- colours per look ----------
-// Each look can have its own palette (Ari 7014: "color configuration at the look level"); Settings → Colours can still
-// put one palette on every look.
+// Each look has its own palette and options and remembers them (Ari 7014, 7126: "each look defines and remembers its
+// own"). Settings → Default colours swaps the palette every look starts from; a look you've picked colours for keeps them.
 let lookPal = store.get('lookPal', {});
 function applyLookPals() { for (const [id, p] of Object.entries(lookPal)) CL.setLookPalette(id, p); }
-// Colours: a 🎨 button on the controls opens a small sheet that leaves the look visible, so each tap shows at once.
-// "Just this look" (the default) gives the current look its own palette; "Every look" uses one palette everywhere.
+// Adjust: a 🎛 button on the controls opens a small sheet that leaves the look visible, so each tap shows at once.
 function openColours() { openSheet('colours'); renderColours(); }
 function renderColours() {
   const lid = current && current.slice(6), L = CL.look(lid); if (!L) return;
-  const every = settings.palette !== 'look';
   $('col-title').textContent = 'Adjust ' + L.name;
-  const scope = $('col-scope'); scope.innerHTML = '';
-  for (const [v, text] of [[false, 'Just this look'], [true, 'Every look']]) {
-    const b = el('button', text, 'chip' + (v === every ? ' on' : '')); b.type = 'button';
-    b.onclick = () => {
-      if (v === every) return;
-      settings.palette = v ? CL.palName(lid) : 'look'; store.set('palette', settings.palette); CL.setPalette(settings.palette);
-      describe(current, false); renderColours();
-    };
-    scope.appendChild(b);
-  }
   const chips = $('col-chips'); chips.innerHTML = ''; const curP = CL.palName(lid), def = CL.defaultPal(lid);
   for (const [k, P] of Object.entries(CL.PALETTES)) {
-    const b = el('button', P.name + (!every && !L.mine && k === def ? ' · default' : ''), 'chip swatch' + (k === curP ? ' on' : '')); b.type = 'button';
+    const b = el('button', P.name + (!L.mine && k === def ? ' · default' : ''), 'chip swatch' + (k === curP ? ' on' : '')); b.type = 'button';
     b.style.setProperty('--sw', `linear-gradient(90deg,${P.c.join(',')})`);
     b.onclick = () => {
-      if (every) { settings.palette = k; store.set('palette', k); CL.setPalette(k); }
-      else if (L.mine) { L.pal = k; const r = mine.find((x) => x.id === lid); if (r) { r.pal = k; saveMine(); } }
-      else { lookPal[lid] = k; store.set('lookPal', lookPal); CL.setLookPalette(lid, k); }
+      if (L.mine) { L.pal = k; const r = mine.find((x) => x.id === lid); if (r) { r.pal = k; saveMine(); } }
+      else { if (k === def) delete lookPal[lid]; else lookPal[lid] = k; store.set('lookPal', lookPal); CL.setLookPalette(lid, k === def ? null : k); }
       describe(current, false); renderColours();
     };
     chips.appendChild(b);
@@ -433,17 +420,19 @@ function renderColours() {
     }
     opts.append(el('div', o.name, 'label'), row);
   }
-  // Undo: this look back to its defaults, or every look back to theirs.
   const resets = $('col-reset'); resets.innerHTML = '';
-  const addReset = (text, fn) => { const b = el('button', text, 'chip'); b.type = 'button'; b.onclick = () => { fn(); describe(current, false); renderColours(); }; resets.appendChild(b); };
-  if ((!every && lookPal[lid]) || lookOpts[lid]) addReset('↺ Back to its defaults', () => {
-    delete lookPal[lid]; store.set('lookPal', lookPal); CL.setLookPalette(lid, null);
-    delete lookOpts[lid]; store.set('lookOpts', lookOpts); CL.clearOpts(lid); });
-  if (every || Object.keys(lookPal).length || Object.keys(lookOpts).length) addReset('↺ Every look to its defaults', () => {
-    for (const id of Object.keys(lookPal)) CL.setLookPalette(id, null);
-    for (const id of Object.keys(lookOpts)) CL.clearOpts(id);
-    lookPal = {}; store.set('lookPal', lookPal); lookOpts = {}; store.set('lookOpts', lookOpts);
-    settings.palette = 'look'; store.set('palette', 'look'); CL.setPalette('look'); });
+  if (lookPal[lid] || lookOpts[lid]) {
+    const b = el('button', '↺ Back to its defaults', 'chip'); b.type = 'button';
+    b.onclick = () => { delete lookPal[lid]; store.set('lookPal', lookPal); CL.setLookPalette(lid, null);
+      delete lookOpts[lid]; store.set('lookOpts', lookOpts); CL.clearOpts(lid); describe(current, false); renderColours(); };
+    resets.appendChild(b);
+  }
+}
+function resetAllLooks() {
+  for (const id of Object.keys(lookPal)) CL.setLookPalette(id, null);
+  for (const id of Object.keys(lookOpts)) CL.clearOpts(id);
+  lookPal = {}; store.set('lookPal', lookPal); lookOpts = {}; store.set('lookOpts', lookOpts);
+  describe(current, false); counts(); toast('Every look is back to its defaults');
 }
 let lookOpts = store.get('lookOpts', {});
 function setLookOpt(lid, key, v) {
@@ -720,6 +709,8 @@ const CHIPS = {
     after: () => { lastSwitch = performance.now(); if (settings.interval) lastInterval = settings.interval; updateCycle(); } },
   's-pack': { key: 'pack', opts: () => [['clear', 'All looks'], ['plain', 'Classic only'], ['fancy', 'Scenes only'], ['fav', `Only ♥ loved ones (${packIds('fav').length})`]],
     after: () => { if (settings.pack === 'fav' && !favs.size) toast('Nothing loved yet: tap ♡ Love it on looks you like'); next(); } },
+  's-palette': { key: 'palette', opts: () => [['look', "Each look's own"], ...Object.entries(CL.PALETTES).map(([k, P]) => [k, P.name])],
+    after: () => { CL.setPalette(settings.palette); describe(current, false); } },
   's-quality': { key: 'quality', opts: () => [['auto', 'Automatic'], ['low', 'Battery saver'], ['mid', 'Balanced'], ['high', 'Crisp']], after: size },
   's-asource': { key: 'asource', opts: () => [['phone', 'What my phone plays'], ['mic', 'The microphone (music in the room)']], after: applyAndroidSource },
   's-delay': { key: 'delay', opts: () => [['auto', ANDROID ? `Automatic (${btRoute ? 'Bluetooth: 0.2 s' : 'none now'})` : 'None'], [100, '0.1 s'], [200, '0.2 s'], [300, '0.3 s'], [450, '0.45 s']] },
@@ -731,6 +722,7 @@ function renderChips() {
     for (const [v, text] of c.opts()) {
       const b = el('button', text, 'chip' + (settings[c.key] === v ? ' on' : ''));
       b.type = 'button'; b.dataset.value = v; b.setAttribute('aria-pressed', settings[c.key] === v);
+      if (id === 's-palette' && CL.PALETTES[v]) { b.classList.add('swatch'); b.style.setProperty('--sw', `linear-gradient(90deg,${CL.PALETTES[v].c.join(',')})`); }
       b.onclick = () => { if (settings[c.key] === v) return; settings[c.key] = v; store.set(STORE_KEY[c.key] || c.key, v); renderChips(); c.after && c.after(); };
       box.appendChild(b);
     }
@@ -745,6 +737,7 @@ $('s-titles').onchange = () => { settings.titles = $('s-titles').checked; store.
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('install-row').hidden = false; });
 $('s-install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch {} installEvt = null; $('install-row').hidden = true; };
+$('s-resetlooks').onclick = resetAllLooks;
 $('s-unhide').onclick = () => { hidden.clear(); store.set('hidden', []); counts(); toast('All looks are back'); };
 $('s-source').onclick = () => { closeSheet(); disconnectStream(); demo = false; openStart(); };
 $('share-link').onclick = async (e) => {

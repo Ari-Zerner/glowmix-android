@@ -115,7 +115,6 @@
 <div id="colours" class="sheet colours" hidden role="dialog" aria-label="Adjust this look">
   <div class="sheet-head"><h2 id="col-title">Adjust</h2><button class="x" data-close aria-label="Close">✕</button></div>
   <div class="label">Colours</div>
-  <div class="chips" id="col-scope"></div>
   <div class="chips" id="col-chips"></div>
   <div id="col-opts"></div>
   <div class="chips" id="col-reset"></div>
@@ -137,6 +136,7 @@
   <div class="field"><div class="label">Hold the picture back to match a slow speaker</div><div class="chips" id="s-delay"></div></div>
 
   <h3>Picture</h3>
+  <div class="field"><div class="label">Default colours</div><div class="chips" id="s-palette"></div></div>
   <div class="field"><div class="label">Detail</div><div class="chips" id="s-quality"></div></div>
   <label class="field check"><span class="label">Show each look's name when it changes</span><input id="s-captions" type="checkbox"></label>
   <label class="field check"><span class="label">Show the song name when a track starts</span><input id="s-titles" type="checkbox"></label>
@@ -144,7 +144,7 @@
 
   <h3>Your looks</h3>
   <div class="field"><div class="label"><span id="fav-count">0</span> loved · <span id="hidden-count">0</span> hidden</div>
-    <span><button id="b-hide" class="small">🚫 Never show this one again</button> <button id="s-unhide" class="small">Bring back hidden</button></span></div>
+    <span><button id="b-hide" class="small">🚫 Never show this one again</button> <button id="s-unhide" class="small">Bring back hidden</button> <button id="s-resetlooks" class="small">↺ Every look to its defaults</button></span></div>
 
   <div class="field" id="apk-row" hidden><div class="label">Hear Spotify and anything else your phone plays</div><a href="lumisong.apk" class="small btnlike">📱 Get the Android app</a></div>
   <div class="field" id="install-row" hidden><div class="label">Open Lumisong like an app, full screen, even offline</div><button id="s-install" class="small">Install</button></div>

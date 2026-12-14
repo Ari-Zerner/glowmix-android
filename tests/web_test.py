@@ -97,18 +97,19 @@ def browser_mode(b, url):
     p.evaluate('document.activeElement.blur()'); p.keyboard.press('i'); p.wait_for_timeout(200)
     check('browser: I explains the current look', p.is_visible('#info') and p.inner_text('#info-title') == pick_name)
     p.keyboard.press('Escape'); p.wait_for_timeout(200)
-    # Adjust: the 🎛 button on the controls; colours ('Just this look' by default, 'Every look' for one palette), then options.
+    # Adjust: the 🎛 button on the controls; this look's colours, then its options.
     p.evaluate("__glowmix.show('clear:ring')"); p.wait_for_timeout(300)
     p.evaluate("document.getElementById('b-colours').click()"); p.wait_for_timeout(300)
     check('colours: the Colours button opens a sheet for the current look', p.is_visible('#colours') and 'Ring' in p.inner_text('#col-title'), p.inner_text('#col-title'))
     p.click('#col-chips .chip:has-text("Fire")'); p.wait_for_timeout(200)
     check('colours: a look keeps the palette you pick for it', p.evaluate("GlowClear.palName('ring')") == 'fire' and p.evaluate("GlowClear.palName('bars')") != 'fire'
           and 'fire' == p.evaluate("JSON.parse(localStorage.getItem('glowmix.lookPal'))['ring']"))
-    p.click('#col-scope .chip:has-text("Every look")'); p.wait_for_timeout(200)
-    p.click('#col-chips .chip:has-text("Ocean")'); p.wait_for_timeout(200)
-    check('colours: Every look uses one palette everywhere', p.evaluate("GlowClear.palName('bars')") == 'ocean' and p.evaluate("GlowClear.palName('ring')") == 'ocean')
-    p.click('#col-scope .chip:has-text("Just this look")'); p.wait_for_timeout(200)
-    check('colours: back to Just this look restores each look\'s own', p.evaluate("GlowClear.palName('ring')") == 'fire')
+    check('colours: no every-look switch in Adjust', p.locator('#col-scope').count() == 0)
+    # Settings → Default colours changes what every look starts from; a look with its own pick keeps it.
+    p.evaluate("document.querySelector('#s-palette [data-value=ocean]').click()"); p.wait_for_timeout(200)
+    check('colours: Default colours applies to looks without their own pick', p.evaluate("GlowClear.palName('bars')") == 'ocean' and p.evaluate("GlowClear.palName('ring')") == 'fire')
+    p.evaluate("document.querySelector('#s-palette [data-value=look]').click()"); p.wait_for_timeout(200)
+    check('colours: Each look\'s own restores built-in defaults', p.evaluate("GlowClear.palName('bars')") == p.evaluate("GlowClear.defaultPal('bars')") != 'ocean')
     p.click('#col-reset .chip:has-text("Back to its defaults")'); p.wait_for_timeout(200)
     p.evaluate("__glowmix.show('clear:bars')"); p.wait_for_timeout(300)
     check('adjust: a look offers its own options', 'Peak markers' in p.inner_text('#col-opts') and 'Beats' in p.inner_text('#col-opts'), p.inner_text('#col-opts'))

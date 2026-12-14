@@ -51,7 +51,7 @@ float longRatio() { return tall() ? uRes.y / uRes.x : uRes.x / uRes.y; }
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
     waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
   let palOverride = null; const lookPal = {};
-  const palOf = (id) => PALETTES[palOverride || lookPal[id] || (look(id) && look(id).pal) || LOOK_PAL[id] || 'glow'] || PALETTES.glow;
+  const palOf = (id) => PALETTES[lookPal[id] || (look(id) && look(id).pal) || palOverride || LOOK_PAL[id] || 'glow'] || PALETTES.glow;
   const words = (id) => palOf(id).w;
   const colourTag = (id) => { const w = words(id); return `🌈 colour = pitch (${w[0]} low, ${w[2]} high)`; };
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -500,5 +500,5 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
   }
   function removeLook(id) { const i = LOOKS.findIndex((x) => x.id === id); if (i >= 0 && LOOKS[i].mine) LOOKS.splice(i, 1); delete progs[id]; }
 
-  window.GlowClear = { LOOKS, fancy: (id) => { const l = look(id); return l && l.mine ? !!l.fancy : FANCY.has(id); }, PALETTES, palName: (id) => Object.keys(PALETTES).find((k) => PALETTES[k] === palOf(id)) || 'glow', check, addLook, removeLook, words, colourTag, setPalette: (n) => { palOverride = PALETTES[n] ? n : null; }, options, optVal, setOpt, clearOpts, defaultPal: (id) => (look(id) && look(id).pal) || LOOK_PAL[id] || 'glow', setLookPalette: (id, n) => { if (PALETTES[n]) lookPal[id] = n; else delete lookPal[id]; }, init, show, render, look, setArt, get current() { return current; } };
+  window.GlowClear = { LOOKS, fancy: (id) => { const l = look(id); return l && l.mine ? !!l.fancy : FANCY.has(id); }, PALETTES, palName: (id) => Object.keys(PALETTES).find((k) => PALETTES[k] === palOf(id)) || 'glow', check, addLook, removeLook, words, colourTag, setPalette: (n) => { palOverride = PALETTES[n] ? n : null; }, options, optVal, setOpt, clearOpts, defaultPal: (id) => (look(id) && look(id).pal) || palOverride || LOOK_PAL[id] || 'glow', setLookPalette: (id, n) => { if (PALETTES[n]) lookPal[id] = n; else delete lookPal[id]; }, init, show, render, look, setArt, get current() { return current; } };
 })();
