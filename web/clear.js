@@ -39,7 +39,7 @@ vec2 uncentre(vec2 p) { return p / fitScale() + .5; }
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
-    waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', cover: 'glow' };
+    waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', cover: 'glow', liquid: 'ocean', aurora: 'forest' };
   let palOverride = null;
   const palOf = (id) => PALETTES[palOverride || (look(id) && look(id).pal) || LOOK_PAL[id] || 'glow'] || PALETTES.glow;
   const words = (id) => palOf(id).w;
@@ -219,6 +219,42 @@ void main() {
   float a = .003 + .01 * uMid; mat2 m = mat2(cos(a), -sin(a), sin(a), cos(a));
   vec3 pv = prev(uncentre(m * p * (.975 - .01 * uHit))) * .9;
   o = vec4(inside > 0. ? art : pv, 1.);
+}` },
+    { id: 'liquid', name: 'Liquid Light', pal: 'ocean', tags: ['💧 bass, voices and highs each pour their own ink', '🥁 bass → the liquid churns harder', '✨ highs → fine ripples on the surface'], frag: `
+float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+vec2 curl(vec2 p) { float e = .01, t = uTravel * 1.5;
+  float a = n2(p * 2.5 + t) + .5 * n2(p * 5. - t);
+  float b = n2((p + vec2(e, 0)) * 2.5 + t) + .5 * n2((p + vec2(e, 0)) * 5. - t);
+  float c = n2((p + vec2(0, e)) * 2.5 + t) + .5 * n2((p + vec2(0, e)) * 5. - t);
+  return vec2(c - a, -(b - a)) / e; }
+vec3 pour(vec2 p, vec2 at, float amt, float x) { return (pal(x) + .15) * smoothstep(.07 + .08 * amt, 0., length(p - at)) * amt; }
+void main() {
+  vec2 p = centred();
+  vec2 v = curl(p) * (.0025 + .007 * uBass + .01 * uBassHit) + curl(p * 3.) * .0015 * uTreb;
+  vec3 pv = prev(uncentre(p - v)) * .993;
+  float t = uTravel * 2.;
+  vec3 ink = pour(p, .3 * vec2(sin(t * .9), cos(t * .7)), uBass * .8 + 1.5 * uBassHit, .05)
+           + pour(p, .3 * vec2(sin(t * .6 + 2.1), cos(t * 1.1 + 1.)), uMid * .9, .5)
+           + pour(p, .3 * vec2(sin(t * 1.3 + 4.2), cos(t * .8 + 3.)), uTreb * 1.1, .95);
+  o = vec4(pv + ink * .35 * (1. - pv), 1.);   // ink mixes in without blowing out to white
+}` },
+    { id: 'aurora', name: 'Aurora', pal: 'forest', tags: ['🌌 curtains of light, low pitches left, high right', '📏 louder → they reach higher', '✨ highs → they shimmer'], frag: `
+void main() {
+  float x = vUv.x, y = vUv.y;
+  vec3 col = vec3(0);
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i), sw = sin(x * (4. + fi * 2.5) + uTravel * (1.5 + fi * .7) + fi * 2.) * .05;
+    float bx = clamp(x + sw, 0., 1.), v = spec(bx);
+    float base = .22 + .1 * fi + sw, h = .1 + .55 * v;
+    float up = (y - base) / h;
+    float curtain = smoothstep(-.05, .05, up) * exp(-max(up, 0.) * 2.2) * step(up, 1.4);
+    float rays = .55 + .45 * sin(x * 160. + fi * 7. + sin(x * 9. + uTime) * 3. + uTime * (.5 + 5. * uTreb));
+    col += pal(bx) * curtain * rays * (.35 + .9 * v) * (1. - .2 * fi);
+  }
+  col *= 1. + .5 * uBeat;
+  float stars = step(.998, hash(floor(vUv * uRes / 2.))) * (.25 + .75 * uTreb) * smoothstep(.5, 1., y);
+  o = vec4(max(col + stars, prev(vUv) * .55), 1.);
 }` },
   ];
 

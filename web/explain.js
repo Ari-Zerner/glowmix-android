@@ -124,6 +124,18 @@ look has one colour.</li>
       ['A ripple running through it', 'a beat'],
       ['Echoes spreading out and turning', 'the music carrying on; busier mid-range turns them faster'],
     ]],
+    liquid: ['A pool of liquid light. The song stirs it and drops ink into it, so it carries a memory of the last few seconds.', [
+      ['A splash of ink', 'a beat; its colour is the main pitch at that moment'],
+      ['The liquid churning harder', 'bass, especially a sudden hit'],
+      ['Fine ripples', 'hi-hats and cymbals'],
+      ['The whole pool slowly drawing in', 'louder music'],
+    ]],
+    aurora: ['Northern lights drawn from the spectrum: each curtain spans the pitches from low (left) to high (right).', [
+      ['Curtains reaching higher', 'louder at that pitch'],
+      ['The light shimmering', 'hi-hats, cymbals, bright sounds'],
+      ['The curtains swaying faster', 'louder, busier music'],
+      ['A glow across the sky', 'a beat'],
+    ]],
   };
   // Rows are written [what you see, what you hear] and shown hear → see (Ari, #visualizer 6980: more intuitive).
   const table = (rows) => '<table class="seehear"><tr><th>You hear</th><th></th><th>You see</th></tr>' +
