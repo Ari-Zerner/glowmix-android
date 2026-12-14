@@ -850,6 +850,25 @@ void main() {
   }
   o = vec4(col, 1.);
 }` },
+    { id: 'heart', name: 'Heartbeat', pal: 'candy', tags: ['❤️ the heart beats on every beat', '🥁 bass → it swells', '〰 the line below is the sound wave itself'], frag: `
+float heart(vec2 p) {   // a heart shape, about .5 across, centred
+  p.x = abs(p.x); p.y -= .02;
+  if (p.y + p.x > 1.) return sqrt(dot(p - vec2(.25, .75), p - vec2(.25, .75))) - .3536;
+  return sqrt(min(dot(p - vec2(0., 1.), p - vec2(0., 1.)), dot(p - .5 * max(p.x + p.y, 0.), p - .5 * max(p.x + p.y, 0.)))) * sign(p.x - p.y);
+}
+void main() {
+  vec2 p = centred();
+  float pump = pow(1. - fract(uDance), 4.);   // a quick swell right on the beat, easing off
+  float sc = .3 * (1. + .12 * pump + .1 * uBass);
+  float d = heart((p - vec2(0., .05)) / sc + vec2(0., .5)) * sc;
+  vec3 c = pal(uPitch);
+  vec3 col = c * (smoothstep(.004, -.004, d) * (.45 + .4 * pump + .3 * uLevel) + exp(-max(d, 0.) * 22.) * (.25 + .6 * pump));
+  col += vec3(1.) * smoothstep(.006, 0., abs(d)) * .35;
+  // The sound wave as a monitor line along the bottom.
+  float F = fitScale().x * .5, x = (p.x / F) * .5 + .5, y = -.36 + swav(x) * .14;
+  col += pal(x) * smoothstep(.004, 0., abs(p.y - y)) * (.6 + .6 * uLevel);
+  o = vec4(max(col, prev(vUv) * .55), 1.);
+}` },
     { id: 'city', name: 'Night City', pal: 'neon', tags: ['🏙 a building per pitch, low notes left', '🪟 louder → more windows light up', '🥁 beats → the sky flashes'], frag: `
 void main() {
   vec2 q = grav(), G = gravRes(); float A = G.x / G.y; vec2 p = vec2(q.x * A, q.y);

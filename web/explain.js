@@ -305,6 +305,12 @@ look has one colour.</li>
       ['Tails swishing', 'the beat'],
       ['Ripples spreading', 'notes starting'],
     ]],
+    heart: ['A glowing heart that beats along with the song, above a line tracing the sound wave.', [
+      ['The heart pumping', 'each beat'],
+      ['The heart swelling', 'bass and kick drums'],
+      ['Its colour', 'the main pitch of the sound'],
+      ['The wiggly line', 'the sound wave itself'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],
