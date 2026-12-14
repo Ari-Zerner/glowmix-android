@@ -120,8 +120,9 @@ look has one colour.</li>
       ['A bigger shape', 'louder music'],
     ]],
   };
-  const table = (rows) => '<table class="seehear"><tr><th>You see</th><th></th><th>You hear</th></tr>' +
-    rows.map(([see, hear]) => `<tr><td>${esc(see)}</td><td class="arrow">←</td><td>${esc(hear)}</td></tr>`).join('') + '</table>';
+  // Rows are written [what you see, what you hear] and shown hear → see (Ari, #visualizer 6980: more intuitive).
+  const table = (rows) => '<table class="seehear"><tr><th>You hear</th><th></th><th>You see</th></tr>' +
+    rows.map(([see, hear]) => `<tr><td>${esc(hear[0].toUpperCase() + hear.slice(1))}</td><td class="arrow">→</td><td>${esc(see[0].toLowerCase() + see.slice(1))}</td></tr>`).join('') + '</table>';
 
   function clear(look) {
     const [intro, rows] = CLEAR[look.id] || ['', []];

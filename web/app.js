@@ -278,7 +278,9 @@ function frame(t) {
     for (let i = 0; i < 256; i++) { const m = S.wave[i], sd = S.wave[(i + 37) % 256] * 0.35; S.waveL[i] = m + sd; S.waveR[i] = m - sd; }
   }
   const g = settings.gain;
-  for (let i = 0; i < FFT; i++) forViz[i] = Math.max(0, Math.min(255, 128 + (w[i] - 128) * g));
+  // Dreamy looks judge loudness against their own running average; exaggerating the hits makes them punch on the beat.
+  const punch = g * (0.75 + 0.5 * S.hit + 0.35 * S.bassHit);
+  for (let i = 0; i < FFT; i++) forViz[i] = Math.max(0, Math.min(255, 128 + (w[i] - 128) * punch));
   const fading = t - engineSwitchT < ENGINE_FADE + 100;
   if (engine === 'dreamy' || fading) viz.render({ audioLevels: levels });
   if (engine === 'clear' || fading) CL.render(S, t);
@@ -295,6 +297,8 @@ function frame(t) {
   if (S.onBeat) beatsSince++;
   const due = settings.interval > 0 && t - lastSwitch > settings.interval * 1000;
   if (due && ((S.onBeat && (!S.tempo || beatsSince % 8 === 0)) || t - lastSwitch > settings.interval * 1000 + 6000)) next();
+  // A new song gets a new look, on its first beat (or after 3 s).
+  else if (newSong && ((S.onBeat && t - newSong > 300) || t - newSong > 3000)) { newSong = 0; next(); }
 }
 
 // ---------- UI ----------
@@ -412,7 +416,7 @@ function openInfo(id = current, from = null) {
 }
 
 // ---------- now playing (Android) ----------
-let np = null, lastTrackKey = '';
+let np = null, lastTrackKey = '', newSong = 0;
 window.glowNowPlaying = function (o) {
   np = o && o.title ? o : null;
   $('np').hidden = !np;
@@ -426,7 +430,7 @@ window.glowNowPlaying = function (o) {
   refreshAllow();
   const key = np.title + '|' + np.artist;
   window.__glowmix.track = np.title + (np.artist ? ' — ' + np.artist : '');
-  if (key !== lastTrackKey) { const first = !lastTrackKey; lastTrackKey = key; if (!first) announceTrack(); }
+  if (key !== lastTrackKey) { const first = !lastTrackKey; lastTrackKey = key; if (!first) { announceTrack(); if (settings.interval > 0) newSong = performance.now(); } }
 };
 function announceTrack() {
   if (!settings.titles || !started || !np || !$('ui').hidden) return;
