@@ -19,7 +19,8 @@ const store = {
 };
 const settings = {
   interval: store.get('interval', 20),
-  pack: store.get('pack2', 'clear'),
+  pack: store.get('pack2', 'clear') === 'fav' ? 'fav' : 'clear',   // 'clear' = all of Glowmix's own looks
+  bonus: store.get('bonus', 'off'),   // MilkDrop classics, opt-in (Ari, #visualizer 6999): off | menu | rotation
   quality: store.get('quality', 'auto'),
   palette: store.get('palette', 'look'),
   gain: store.get('gain', 1),
@@ -51,13 +52,15 @@ function loadPresetLibs() {
 const listens = (id) => !(looks[id] && looks[id].r && looks[id].r.some(([b]) => b === 'none'));
 const dreamy = () => bestNames.filter(listens);
 const exists = (id) => isClear(id) ? clearIds.includes(id) : !!allPresets[id];
+const bonusOn = () => settings.bonus !== 'off';
 function packIds(pack) {
-  if (pack === 'clear') return clearIds.slice();
-  if (pack === 'best') return dreamy();
-  if (pack === 'mix') return clearIds.concat(dreamy());
-  if (pack === 'fav') return [...favs].filter(exists);
-  return clearIds.concat(Object.keys(allPresets));
+  if (pack === 'clear') return clearIds.concat(settings.bonus === 'rotation' ? dreamy() : []);
+  if (pack === 'milk') return bonusOn() ? dreamy() : [];
+  if (pack === 'fav') return [...favs].filter(exists).filter((id) => isClear(id) || bonusOn());
+  return clearIds.slice();
 }
+// What you can reach at all: the built-in looks, plus the bonus pack when it's switched on.
+const reachable = () => clearIds.concat(bonusOn() ? dreamy() : []);
 // One order everywhere: the Looks menu, swiping, Next/Back and automatic changes (Ari, #visualizer 6984).
 // Clear looks in their own order, then the rest by name.
 function ordered(ids) {
@@ -368,9 +371,9 @@ window.glowBack = function () {
 
 // ---------- look picker ----------
 let pickTab = null;
-const TABS = () => [['clear', `Glowmix (${clearIds.length})`], ['best', `MilkDrop classics (${dreamy().length})`], ['fav', `♥ Loved (${favs.size})`], ['all', `Everything (${clearIds.length + Object.keys(allPresets).length})`]];
+const TABS = () => [['clear', `All looks (${clearIds.length})`], ['fav', `♥ Loved (${packIds('fav').length})`]].concat(bonusOn() ? [['milk', `Bonus: MilkDrop classics (${dreamy().length})`]] : []);
 function openPicker() {
-  if (!pickTab) pickTab = isClear(current) ? 'clear' : favs.has(current) ? 'fav' : 'best';
+  if (!pickTab || (pickTab === 'milk' && !bonusOn())) pickTab = isClear(current) || !bonusOn() ? 'clear' : 'milk';
   openSheet('picker'); renderPicker();
   const cur = $('pk-grid').querySelector('.on'); if (cur) cur.scrollIntoView({ block: 'center' });
 }
@@ -389,7 +392,7 @@ function renderPicker() {
     b.onclick = () => { pickTab = v; $('pk-search').value = ''; renderPicker(); $('pk-grid').scrollTop = 0; };
     box.appendChild(b);
   }
-  let ids = q ? clearIds.concat(Object.keys(allPresets)) : packIds(pickTab);
+  let ids = q ? reachable() : pickTab === 'clear' ? clearIds.slice() : packIds(pickTab);
   if (q) ids = ids.filter((id) => (lookName(id) + ' ' + reactTags(id).join(' ') + (isClear(id) ? ' clear' : ' ' + id)).toLowerCase().includes(q));
   if (!q) ids = ordered(ids);
   const grid = $('pk-grid'); grid.innerHTML = '';
@@ -556,9 +559,10 @@ const label = (opts, v) => (opts.find((o) => o[0] === v) || [v, String(v)])[1];
 const CHIPS = {
   's-interval': { key: 'interval', opts: () => INTERVALS,
     after: () => { lastSwitch = performance.now(); if (settings.interval) lastInterval = settings.interval; updateCycle(); } },
-  's-pack': { key: 'pack', opts: () => [['clear', `Glowmix looks (${clearIds.length})`], ['best', `Bonus: MilkDrop classics (${dreamy().length})`], ['mix', 'Both'],
-    ['all', `Everything (${clearIds.length + Object.keys(allPresets).length})`], ['fav', `♥ Loved (${favs.size})`]],
+  's-pack': { key: 'pack', opts: () => [['clear', 'All looks'], ['fav', `Only ♥ loved ones (${packIds('fav').length})`]],
     after: () => { bag = []; if (settings.pack === 'fav' && !favs.size) toast('Nothing loved yet: tap ♡ Love it on looks you like'); next(); } },
+  's-bonus': { key: 'bonus', opts: () => [['off', 'Off'], ['menu', 'In the Looks menu'], ['rotation', 'In the menu and the automatic changes']],
+    after: () => { pickTab = null; if (!bonusOn() && current && !isClear(current)) next(); } },
   's-palette': { key: 'palette', opts: () => [['look', 'Each look its own']].concat(Object.entries(CL.PALETTES).map(([k, v]) => [k, v.name])),
     after: () => { CL.setPalette(settings.palette); renderChips(); if (current) describe(current, false); } },
   's-quality': { key: 'quality', opts: () => [['auto', 'Automatic'], ['low', 'Smooth · saves battery'], ['mid', 'Balanced'], ['high', 'Crisp']], after: size },
