@@ -16,7 +16,8 @@ float spec(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. +
 float peak(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., 1.5 / 6.)).r; }
 // The 32 most recent notes, newest first: x = pitch 0..1, y = seconds since it started, z = strength 0..1.
 // A note is a pitch suddenly getting louder, or a sounding pitch on a beat. Slots past the last note have z = 0.
-vec3 note(int i) { return vec3(texelFetch(uData, ivec2(64 + i * 3, 5), 0).r, texelFetch(uData, ivec2(65 + i * 3, 5), 0).r, texelFetch(uData, ivec2(66 + i * 3, 5), 0).r); }
+uniform vec3 uNotes[32];   // a uniform array: much cheaper per pixel than reading them from the data texture
+vec3 note(int i) { return uNotes[i]; }
 // The wave with hiss and cymbals filtered out (128 points): tones draw clean curves.
 float swav(float x) { return texture(uData, vec2((128. + clamp(x, 0., 1.) * 127. + .5) / 256., .5 / 6.)).r; }
 float wav(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 255. / 256. + .5 / 256., 2.5 / 6.)).r; }
@@ -239,7 +240,7 @@ vec2 curl(vec2 p) { float e = .01, t = uTravel * 1.5;
 vec3 pour(vec2 p, vec2 at, float amt, float x) { return (pal(x) + .15) * smoothstep(.07 + .08 * amt, 0., length(p - at)) * amt; }
 void main() {
   vec2 p = centred();
-  vec2 v = curl(p) * (.0025 + .007 * uBass + .01 * uBassHit) + curl(p * 3.) * .0015 * uTreb;
+  vec2 v = curl(p) * (.0025 + .007 * uBass + .01 * uBassHit + .002 * uTreb);   // one swirl field: computing a second, finer one doubled the cost
   vec3 pv = prev(uncentre(p - v)) * .993;
   float t = uTravel * 2.;
   vec3 ink = pour(p, .3 * vec2(sin(t * .9), cos(t * .7)), uBass * .8 + 1.5 * uBassHit, .05)
@@ -398,13 +399,13 @@ void main() {
   // Plot (now + a moment later, now - a moment later): the sum and difference, each scaled to fill the screen,
   // so a pure note draws a round loop and a rich sound a tangle, whatever the volume.
   vec2 m = vec2(.02);
-  for (int i = 0; i < 48; i++) { float s = float(i) / 48. * .75, u = swav(s), w = swav(s + lag); m = max(m, abs(vec2(u + w, u - w))); }
+  for (int i = 0; i < 24; i++) { float s = float(i) / 24. * .75, u = swav(s), w = swav(s + lag); m = max(m, abs(vec2(u + w, u - w))); }
   vec2 k = (.22 + .18 * uLevel) / m;
   float ca = cos(uTravel * 3.), sa = sin(uTravel * 3.); mat2 rot = mat2(ca, -sa, sa, ca);
   float d = 1e9;
   vec2 last = rot * (vec2(swav(0.) + swav(lag), swav(0.) - swav(lag)) * k);
-  for (int i = 1; i < 96; i++) {
-    float s = float(i) / 96. * .75, u = swav(s), w = swav(s + lag);
+  for (int i = 1; i < 72; i++) {
+    float s = float(i) / 72. * .75, u = swav(s), w = swav(s + lag);
     vec2 cur = rot * (vec2(u + w, u - w) * k);
     d = min(d, seg(p, last, cur)); last = cur;
   }
@@ -423,11 +424,10 @@ void main() {
     float tb = n.y - rise, R = tb * (.22 + .3 * n.z) / (1. + tb * 2.), fade = exp(-tb * 1.8) * smoothstep(32., 22., float(i));
     vec2 ctr = vec2(x0, top);
     if (length(p - ctr) > R + .05 + .1 * tb * tb) continue;
-    for (int k = 0; k < 12; k++) {
-      float a = float(k) * .5236 + n.x * 9.;
-      vec2 sp = ctr + vec2(cos(a), sin(a)) * R - vec2(0., .1 * tb * tb);
-      col += c * smoothstep(.0065, 0., length(p - sp)) * fade * 1.5;
-    }
+    // 12 sparks flying out evenly; only the one nearest this pixel's direction can touch it.
+    vec2 pd = p - ctr + vec2(0., .1 * tb * tb);
+    float off = n.x * 9., k = floor((atan(pd.y, pd.x) - off) / .5236 + .5), a = k * .5236 + off;
+    col += c * smoothstep(.0065, 0., length(pd - vec2(cos(a), sin(a)) * R)) * fade * 1.5;
     col += c * exp(-length(p - ctr) * 30.) * .45 * exp(-tb * 8.);
   }
   o = vec4(max(col, prev(vUv) * .9), 1.);
@@ -489,11 +489,17 @@ void main() {
   vec2 p = centred(); float ro = uTravel * 2.;
   float R1 = .2 + .1 * uBass + .05 * uBassHit, R2 = .05 + .11 * uMid, R3 = .02 + .08 * uTreb;
   float d = 1e9, at = 0.;
-  vec2 last = R1 * vec2(cos(ro), sin(ro)) + R2 * vec2(cos(-ro * 1.5), sin(-ro * 1.5)) + R3 * vec2(cos(ro * 3.), sin(ro * 3.));
-  for (int i = 1; i <= 140; i++) {
-    float t = float(i) / 140. * 6.28318;
-    vec2 cur = R1 * vec2(cos(t + ro), sin(t + ro)) + R2 * vec2(cos(-4. * t - ro * 1.5), sin(-4. * t - ro * 1.5)) + R3 * vec2(cos(11. * t + ro * 3.), sin(11. * t + ro * 3.));
-    float di = seg(p, last, cur); if (di < d) { d = di; at = t; }
+  // Each gear's arm turns by a fixed step per segment: step the rotations instead of calling sin/cos every time.
+  vec2 e1 = vec2(cos(ro), sin(ro)), e2 = vec2(cos(-ro * 1.5), sin(-ro * 1.5)), e3 = vec2(cos(ro * 3.), sin(ro * 3.));
+  const float st = 6.28318 / 110.;
+  vec2 w1 = vec2(cos(st), sin(st)), w2 = vec2(cos(-4. * st), sin(-4. * st)), w3 = vec2(cos(11. * st), sin(11. * st));
+  vec2 last = R1 * e1 + R2 * e2 + R3 * e3;
+  for (int i = 1; i <= 110; i++) {
+    e1 = vec2(e1.x * w1.x - e1.y * w1.y, e1.x * w1.y + e1.y * w1.x);
+    e2 = vec2(e2.x * w2.x - e2.y * w2.y, e2.x * w2.y + e2.y * w2.x);
+    e3 = vec2(e3.x * w3.x - e3.y * w3.y, e3.x * w3.y + e3.y * w3.x);
+    vec2 cur = R1 * e1 + R2 * e2 + R3 * e3;
+    float di = seg(p, last, cur); if (di < d) { d = di; at = float(i) * st; }
     last = cur;
   }
   vec3 c = pal(fract(uPitch + .12 * sin(at * 2.)));
@@ -942,7 +948,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     return true;
   }
 
-  const slowSpec = new Float32Array(64), lastFire = new Float32Array(64).fill(-1e9); let lastBeats = 0; const born = [], notes = [], smooth = new Float32Array(256); let lastBirth = -1e9;
+  const slowSpec = new Float32Array(64), lastFire = new Float32Array(64).fill(-1e9); let lastBeats = 0; const born = [], notes = [], smooth = new Float32Array(256), noteBuf = new Float32Array(96); let lastBirth = -1e9;
   function render(S, t) {
     if (!gl || !current) return;
     resize();
@@ -968,7 +974,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     born.length = 0; if (notes.length > 32) notes.length = 32;
     for (let i = 0; i < 32; i++) {
       const n = notes[i], k = 1280 + 64 + i * 3;
-      data[k] = n ? n[0] : 0; data[k + 1] = n ? Math.min(60, (t - n[1]) / 1000) : 60; data[k + 2] = n ? n[2] : 0;
+      data[k] = noteBuf[i * 3] = n ? n[0] : 0; data[k + 1] = noteBuf[i * 3 + 1] = n ? Math.min(60, (t - n[1]) / 1000) : 60; data[k + 2] = noteBuf[i * 3 + 2] = n ? n[2] : 0;
     }
     // Row 0 slots 128..255: the wave smoothed (hiss and cymbals filtered out, so tones draw clean curves), 128 points.
     let y = S.wave[0]; for (let i = 0; i < 256; i++) smooth[i] = y += (S.wave[i] - y) * 0.3;
@@ -984,6 +990,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     if (u.uArt) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, artTex); gl.uniform1i(u.uArt, 2); }
     const set = (k, v) => { if (u[k]) gl.uniform1f(u[k], v); };
     if (u.uRes) gl.uniform2f(u.uRes, w, h);
+    if (u['uNotes[0]']) gl.uniform3fv(u['uNotes[0]'], noteBuf);
     for (const [k, c] of [['uPalA', 0], ['uPalB', 1], ['uPalC', 2]]) if (u[k]) gl.uniform3fv(u[k], rgb(palOf(current).c[c]));
     set('uTime', t / 1000); set('uBass', S.bass); set('uMid', S.mid); set('uTreb', S.treb); set('uLevel', S.level);
     const punch = optVal(current, 'punch');
