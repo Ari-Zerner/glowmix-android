@@ -23,7 +23,7 @@ Return ONE JSON object, nothing else:
 }
 - opts: up to two settings people can change in the Adjust panel; the shader reads the chosen number as
   uOpt0 and uOpt1 (floats). Every look also gets Beats and, if it uses prev(), Trails; looks using
-  alongLong() get Direction. Leave opts out if the look needs none.
+  alongLong() or grav() get Direction. Leave opts out if the look needs none.
 - tags: 2-3 lines, each "<emoji> <what you hear> → <what you see>". Use "{colour}" as a whole tag to
   get the standard colour line.
 - frag: the shader body only. Lumisong adds the header below in front of it. Write helper functions
@@ -56,6 +56,9 @@ WHAT YOU GET (already declared; do not redeclare)
                           in units of the shorter side. Use it for anything with a direction (a wave, a row of bars)
                           so it fits phones and wide screens without stretching.
   vec2 longToUv(vec2 q)   back from alongLong() coordinates to vUv (for prev()); float longRatio(): long/short
+  vec2 grav()             for things that grow up from a floor (bars, meters, scrolling history): x along the floor,
+                          y = height, 0..1. People can turn it sideways in Adjust. gravToUv(q) goes back to vUv;
+                          gravRes() is uRes in the same order (1. / gravRes().y = one pixel of height)
                           (so a circle of radius 0.45 always fits, upright phone or wide TV)
   vec2 uncentre(vec2 p)   back from centred units to vUv (e.g. prev(uncentre(p * .98)) zooms trails)
 

@@ -18,7 +18,8 @@ float wav(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 255. / 256. +
 uniform vec3 uPalA, uPalB, uPalC;   // the look's palette: low, middle, high pitch
 vec3 pal(float x) { x = clamp(x, 0., 1.);
   return x < .5 ? mix(uPalA, uPalB, x * 2.) : mix(uPalB, uPalC, x * 2. - 1.); }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// No sin(): phone GPUs lose precision on sin of large numbers (frame counts), which made the hash constant (Sound Sparks went black).
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // The last frame, minus a hair: 8-bit feedback multiplied by a decay near 1 never reaches black (it rounds back up).
 vec3 prev(vec2 uv) { return max(texture(uPrev, uv).rgb - 1.6 / 255., 0.) * uTrail; }
 vec3 kept(vec2 uv) { return texture(uPrev, uv).rgb; }   // for scrolling history, which must not fade per frame
@@ -33,12 +34,17 @@ bool tall() { return uDir > 1.5 || (uDir < .5 && uRes.y > uRes.x); }
 vec2 alongLong() { return tall() ? vec2(1. - vUv.y, vUv.x - .5) : vec2(vUv.x, vUv.y - .5); }
 vec2 longToUv(vec2 q) { return tall() ? vec2(q.y + .5, 1. - q.x) : vec2(q.x, q.y + .5); }
 float longRatio() { return tall() ? uRes.y / uRes.x : uRes.x / uRes.y; }
+// Looks that grow up from a floor (bars, meters, scrolling history): grav() is x = pitch along the floor, y = height.
+// Upright (uDir 1) is the screen itself; sideways the floor is the left edge, low notes at the bottom (Ari 7137).
+vec2 grav() { return tall() ? vUv.yx : vUv; }
+vec2 gravToUv(vec2 q) { return tall() ? q.yx : q; }
+vec2 gravRes() { return tall() ? uRes.yx : uRes; }
 `;
   const COLOUR = '{colour}';   // filled in with the look's palette words
   // Palettes: [low, middle, high] colours and the words for them. Colour always tracks pitch; the palette sets the mood.
   const PALETTES = {
     glow:   { name: 'Glow',   c: ['#ff3873', '#ad4dff', '#33d1ff'], w: ['pink', 'purple', 'blue'] },
-    sunset: { name: 'Sunset', c: ['#e0213a', '#ff8a1f', '#ffe066'], w: ['red', 'orange', 'gold'] },
+    sunset: { name: 'Sunset', c: ['#5b2a9e', '#ff4f8b', '#ffb05c'], w: ['violet', 'rose', 'peach'] },
     ocean:  { name: 'Ocean',  c: ['#2336ff', '#00b8c4', '#a8ffe4'], w: ['deep blue', 'teal', 'seafoam'] },
     neon:   { name: 'Neon',   c: ['#ff1fa8', '#b8ff1f', '#1fe5ff'], w: ['magenta', 'lime', 'cyan'] },
     fire:   { name: 'Fire',   c: ['#b3120a', '#ff6a00', '#fff3b8'], w: ['ember red', 'orange', 'white-hot'] },
@@ -58,13 +64,13 @@ float longRatio() { return tall() ? uRes.y / uRes.x : uRes.x / uRes.y; }
   const LOOKS = [
     { id: 'bars', name: 'Spectrum Bars', opts: [{ name: 'Bars', choices: [[24, '24'], [48, '48'], [96, '96']], def: 48 }, { name: 'Peak markers', choices: [[1, 'On'], [0, 'Off']], def: 1 }], tags: ['🎚 a bar per pitch, low notes left', '📏 taller = louder', COLOUR], frag: `
 void main() {
-  float n = uOpt0, fx = vUv.x * n, f = fract(fx), bx = (floor(fx) + .5) / n;
-  float h = spec(bx) * .85, pk = peak(bx) * .85, y = vUv.y;
+  vec2 q = grav(); float n = uOpt0, fx = q.x * n, f = fract(fx), bx = (floor(fx) + .5) / n;
+  float h = spec(bx) * .85, pk = peak(bx) * .85, y = q.y;
   float gap = step(.14, f) * step(f, .86);
   vec3 c = pal(bx);
   vec3 col = c * step(y, h) * gap * (.45 + .7 * y / max(h, .01));
   col += vec3(1.) * gap * smoothstep(.006, 0., abs(y - pk - .006)) * .9 * uOpt1;
-  col += pal(uPitch) * uBeat * .07 * (1. - vUv.y);
+  col += pal(uPitch) * uBeat * .07 * (1. - y);
   o = vec4(max(col, prev(vUv) * .5), 1.);
 }` },
     { id: 'centre', name: 'Centre Bars', tags: ['🥁 bass in the middle, highs at the sides', '📏 taller = louder', COLOUR], frag: `
@@ -135,9 +141,9 @@ void main() {
 }` },
     { id: 'waterfall', name: 'Song Waterfall', tags: ['🎼 the song so far scrolls up', '🎚 low notes left, high notes right', '💡 brighter = louder'], frag: `
 void main() {
-  float px = 1. / uRes.y;
-  if (vUv.y < 2.5 * px) { float v = spec(vUv.x); o = vec4(pal(vUv.x) * v * v * 1.35, 1.); return; }
-  o = vec4(kept(vUv - vec2(0., 2. * px)) * .996, 1.);
+  vec2 q = grav(); float px = 1. / gravRes().y;
+  if (q.y < 2.5 * px) { float v = spec(q.x); o = vec4(pal(q.x) * v * v * 1.35, 1.); return; }
+  o = vec4(kept(gravToUv(q - vec2(0., 2. * px))) * .996, 1.);
 }` },
     { id: 'stars', name: 'Star Rush', tags: ['⚡ louder → you fly faster', '✨ each star glows with its own pitch', '💥 beats → stars flare'], frag: `
 void main() {
@@ -154,7 +160,7 @@ void main() {
 }` },
     { id: 'hifi', name: 'Hi-Fi Meter', tags: ['🎚 a column per pitch, low notes left', '🟥 green → yellow → red = louder'], frag: `
 void main() {
-  vec2 m = vec2(.06, .1), a = (vUv - m) / (1. - 2. * m);
+  vec2 m = vec2(.06, .1), a = (grav() - m) / (1. - 2. * m);
   if (a.x < 0. || a.x > 1. || a.y < 0. || a.y > 1.) { o = vec4(prev(vUv) * .5, 1.); return; }
   float cols = 16., segs = 18., cx = a.x * cols, sy = a.y * segs, si = floor(sy);
   float bx = (floor(cx) + .5) / cols, v = spec(bx), pk = floor(min(peak(bx), .999) * segs);
@@ -167,14 +173,14 @@ void main() {
 }` },
     { id: 'ridges', name: 'Ridge Lines', tags: ['🥁 bass in the middle, highs at the edges', '🎼 each line is a moment, scrolling back', '📏 taller = louder'], frag: `
 void main() {
-  float px = 1. / uRes.y, x = vUv.x, pitch = abs(x - .5) * 2.;
+  vec2 q = grav(); float px = 1. / gravRes().y, x = q.x, pitch = abs(x - .5) * 2.;
   float win = smoothstep(1., .5, pitch) * smoothstep(0., .08, 1. - pitch);
-  vec3 pv = kept(vUv - vec2(0., 1.5 * px)) * .994;
+  vec3 pv = kept(gravToUv(q - vec2(0., 1.5 * px))) * .994;
   // Every 6th frame stamp a new line with black beneath it: newer lines hide the older ones scrolling up behind.
   if (mod(uFrame, 6.) < 1.) {
-    float base = .08, yc = base + spec(pitch) * .42 * win + .006 * hash(vec2(floor(x * 240.), uFrame)) * win;
-    if (vUv.y < yc + 2. * px && vUv.y > base - 3. * px) {
-      float line = smoothstep(2.5 * px, .5 * px, abs(vUv.y - yc));
+    float base = .08, yc = base + spec(pitch) * .42 * win;
+    if (q.y < yc + 2. * px && q.y > base - 3. * px) {
+      float line = smoothstep(2.5 * px, .5 * px, abs(q.y - yc));
       o = vec4(mix(vec3(1.), pal(pitch), .5) * line, 1.); return;
     }
   }
@@ -182,16 +188,14 @@ void main() {
 }` },
     { id: 'sparks', name: 'Sound Sparks', tags: ['✨ every spark is a note, rising from its pitch (low left, high right)', '💥 beats → a burst of sparks', '⚡ sudden loudness → they shoot up faster'], frag: `
 void main() {
-  float px = 1. / uRes.y;
-  float curl = sin(vUv.y * 9. + uTime * 1.3) * .0012;
-  vec3 pv = kept(vUv - vec2(curl, 4. * px * (1. + 2.5 * uHit))) * .986;
+  vec2 q = grav(), G = gravRes(); float px = 1. / G.y;
+  float curl = sin(q.y * 9. + uTime * 1.3) * .0012;
+  vec3 pv = kept(gravToUv(q - vec2(curl, 4. * px * (1. + 2.5 * uHit)))) * .986;
   vec3 col = vec3(0);
-  if (vUv.y < .07) {
-    float cells = 72., cx = floor(vUv.x * cells), bx = (cx + .5) / cells, v = spec(bx);
-    float fire = step(1. - v * v * .45 - .35 * uBeat * v, hash(vec2(cx, uFrame)));
-    vec2 c = vec2(bx + (hash(vec2(cx, uFrame + 7.)) - .5) / cells, .02 + .03 * hash(vec2(cx, uFrame + 3.)));
-    vec2 d = (vUv - c) * vec2(asp(), 1.);
-    col = pal(bx) * fire * smoothstep(.009, 0., length(d)) * (1.8 + uBeat);
+  if (q.y < .07) {
+    int cx = int(clamp(q.x * 64., 0., 63.)); float bx = (float(cx) + .5) / 64., f = texelFetch(uData, ivec2(cx, 5), 0).r;
+    vec2 d = (q - vec2(bx, .035)) * G; float R = min(G.y * .009, G.x / 64. * .5) * (.8 + .6 * f);
+    col = pal(bx) * step(.01, f) * smoothstep(R, R * .2, length(d)) * (1.8 + f);
   }
   o = vec4(max(col, pv), 1.);
 }` },
@@ -419,6 +423,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     const l = look(id); if (!l) return [];
     const list = [];
     if (/alongLong\(/.test(l.frag)) list.push({ key: 'dir', name: 'Direction', choices: [[0, 'Follow the screen'], [1, 'Left to right'], [2, 'Top to bottom']], def: 0 });
+    else if (/grav\(/.test(l.frag)) list.push({ key: 'dir', name: 'Direction', choices: [[1, 'Upright'], [2, 'Sideways'], [0, 'Follow the screen']], def: 1 });
     (l.opts || []).slice(0, 2).forEach((o, i) => list.push(Object.assign({ key: 'opt' + i }, o)));
     if (/prev\(/.test(l.frag)) list.push({ key: 'trail', name: 'Trails', choices: [[1, 'Normal'], [0.8, 'Short'], [0, 'None']], def: 1 });
     list.push({ key: 'punch', name: 'Beats', choices: [[0.5, 'Gentle'], [1, 'Normal'], [1.6, 'Strong']], def: 1 });
@@ -449,6 +454,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     return true;
   }
 
+  const slowSpec = new Float32Array(64), lastFire = new Float32Array(64).fill(-1e9); let lastBeats = 0;
   function render(S, t) {
     if (!gl || !current) return;
     resize();
@@ -456,6 +462,16 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     travel = (travel + dt * (0.03 + 0.3 * S.level + 0.5 * (S.hit || 0) + 0.25 * S.beat)) % 1000;
     data.fill(0);
     data.set(S.spec, 0); data.set(S.peaks, 256); data.set(S.wave, 512); data.set(S.waveL || S.wave, 768); data.set(S.waveR || S.wave, 1024);
+    // Row 5: a pitch "fires" on the frame it jumps above its own recent level, and every sounding pitch fires on a beat.
+    // Sound Sparks launches a spark from exactly those (Ari 7135: a function of the sound, no dice).
+    const beatEdge = S.beats !== lastBeats; lastBeats = S.beats;
+    for (let b = 0; b < 64; b++) {
+      const v = S.spec[b], rise = v - slowSpec[b]; slowSpec[b] += (v - slowSpec[b]) * Math.min(1, dt * 4);
+      let f = 0;
+      const note = v >= (S.spec[b - 1] || 0) && v >= (S.spec[b + 1] || 0);   // a peak in the spectrum: a note, not its skirt
+      if (note && t - lastFire[b] > 110 && (rise > 0.07 || (beatEdge && v > 0.3))) { f = Math.min(1, 0.35 + Math.max(rise, 0) * 5 + (beatEdge ? 0.3 * v : 0)); lastFire[b] = t; }
+      data[1280 + b] = f;
+    }
     gl.bindTexture(gl.TEXTURE_2D, dataTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 6, gl.RED, gl.FLOAT, data);
     const { p, u } = prog(current), back = 1 - front;

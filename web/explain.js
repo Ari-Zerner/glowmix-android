@@ -99,9 +99,10 @@ look has one colour.</li>
       ['Lines marching back into the distance', 'time passing'],
     ]],
     sparks: ['Every note throws up sparks from where it sits on the pitch line along the bottom, like embers off a fire.', [
+      ['A spark launching', 'that pitch suddenly getting louder: a note starting'],
       ['Sparks rising on the left', 'bass notes'],
       ['Sparks rising on the right', 'high notes, cymbals'],
-      ['A big burst', 'a beat'],
+      ['A row of sparks at once', 'a beat: every pitch that\'s sounding fires'],
       ['Sparks shooting up faster', 'the music suddenly getting louder'],
     ]],
     kaleido: ['A six-fold flower drawn from the spectrum: the further from the centre, the higher the pitch.', [
