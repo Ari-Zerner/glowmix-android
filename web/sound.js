@@ -5,6 +5,10 @@
 //   bass / mid / treb  smoothed 0..1 levels;  level  overall loudness 0..1
 //   beat  1 on a kick or snare hit, decaying to 0;  beats  count of hits so far;  onBeat  true on the frame a hit lands
 //   pitch  0..1 where the sound's weight sits (low = 0, high = 1), smoothed: the colour of "now"
+//   bassHit / hit  0..1 punches: how far bass / overall loudness just jumped above their recent (~1 s) average.
+//     Auto gain keeps levels steady across a song, so these carry the kick-by-kick motion.
+//   tempo  beats per minute once locked (0 before); beats then come from a beat clock that follows the
+//     song's pulse, so they land evenly on the beat instead of on every loud noise
 // Levels self-adjust to the song's loudness (auto gain), so quiet and loud tracks both fill the screen;
 // the Gentle/Wild slider scales on top of that.
 'use strict';
@@ -40,10 +44,43 @@
 
   const S = {
     spec: new Float32Array(BANDS), peaks: new Float32Array(BANDS), wave: new Float32Array(256),
-    bass: 0, mid: 0, treb: 0, level: 0, beat: 0, beats: 0, onBeat: false, pitch: 0.3, gain: 1, silent: true,
+    bass: 0, mid: 0, treb: 0, level: 0, beat: 0, beats: 0, onBeat: false, pitch: 0.3, gain: 1, silent: true, bassHit: 0, hit: 0, tempo: 0,
   };
   const raw = new Float32Array(BANDS), prevRaw = new Float32Array(BANDS), peakHold = new Float32Array(BANDS);
   let agc = 0.02, fluxAvg = 0, fluxVar = 0, lastBeatT = 0, lastT = 0;
+  let bassFast = 0, bassSlow = 0, lvlFast = 0, lvlSlow = 0;
+  // Beat clock: onset strength sampled at ~60 Hz for the last 6 s; autocorrelation finds the period, a comb finds the phase.
+  const ENV = 384, env = new Float32Array(ENV), envT = new Float64Array(ENV);
+  let envPos = 0, envCount = 0, period = 0, nextBeat = 0, conf = 0, sinceTempo = 0;
+  function tempo(t) {
+    // Resample the envelope onto a fixed 1/60 s grid (frames aren't perfectly even).
+    const n = Math.min(envCount, ENV); if (n < ENV) return;
+    const step = 1000 / 60, x = new Float32Array(n);
+    for (let i = 0; i < n; i++) x[i] = env[(envPos - n + i + ENV) % ENV];
+    let mean = 0; for (const v of x) mean += v; mean /= n;
+    for (let i = 0; i < n; i++) x[i] -= mean;
+    let z = 0; for (const v of x) z += v * v; if (z <= 1e-9) { conf = 0; return; }
+    let best = 0, bestLag = 0;
+    for (let lag = 20; lag <= 54; lag++) {   // 67-180 bpm
+      let c = 0; for (let i = lag; i < n; i++) c += x[i] * x[i - lag];
+      c /= z;
+      const bpm = 3600 / lag, w = Math.exp(-0.5 * Math.pow(Math.log2(bpm / 120) / 0.9, 2));   // prefer ~120 bpm, gently
+      if (c * w > best) { best = c * w; bestLag = lag; }
+    }
+    conf = best;
+    if (best < 0.12) return;
+    // Refine the period with the neighbouring lags (parabolic), then find the phase that lines up with the onsets.
+    const per = bestLag * step;
+    let bestPh = 0, bestS = -1;
+    for (let ph = 0; ph < bestLag; ph++) {
+      let sc = 0; for (let k = n - 1 - ph; k >= 0; k -= bestLag) sc += x[k] + 0.5 * ((x[k - 1] || 0) + (x[k + 1] || 0));
+      if (sc > bestS) { bestS = sc; bestPh = ph; }
+    }
+    const lastOnBeat = t - bestPh * step;
+    const cand = lastOnBeat + per * Math.ceil((t - lastOnBeat) / per + 1e-6);
+    if (!period || Math.abs(per - period) > period * 0.08) { period = per; nextBeat = cand; }
+    else { period += (per - period) * 0.3; const err = cand - nextBeat; if (Math.abs(err) < period / 2) nextBeat += err * 0.25; }
+  }
 
   S.update = function (wave8, t) {
     const dt = Math.min(0.1, Math.max(0.001, (t - (lastT || t - 16)) / 1000)); lastT = t;
@@ -84,10 +121,29 @@
     flux *= g;
     const k = Math.min(1, dt * 2.5);
     fluxAvg += (flux - fluxAvg) * k; fluxVar += ((flux - fluxAvg) ** 2 - fluxVar) * k;
+    env[envPos] = flux; envT[envPos] = t; envPos = (envPos + 1) % ENV; envCount++;
+    if (++sinceTempo >= 30) { sinceTempo = 0; tempo(t); }
+    const onset = !S.silent && flux > fluxAvg + 1.6 * Math.sqrt(fluxVar) + 0.15;
     S.onBeat = false;
-    if (!S.silent && flux > fluxAvg + 1.6 * Math.sqrt(fluxVar) + 0.15 && t - lastBeatT > 260) {
-      S.onBeat = true; S.beat = 1; S.beats++; lastBeatT = t;
-    } else S.beat = Math.max(0, S.beat - dt * 3.2);
+    const locked = period > 0 && conf >= 0.12 && !S.silent;
+    if (locked) {
+      // The clock decides when; a real hit right on time nudges it.
+      if (onset && Math.abs(t - nextBeat) < 90) nextBeat += (t - nextBeat) * 0.3;
+      if (t >= nextBeat - 8) {
+        while (nextBeat <= t + 8) nextBeat += period;
+        S.onBeat = true; S.beat = 1; S.beats++; lastBeatT = t;
+      }
+    } else if (onset && t - lastBeatT > 260) { S.onBeat = true; S.beat = 1; S.beats++; lastBeatT = t; }
+    if (!S.onBeat) S.beat = Math.max(0, S.beat - dt * 3.2);
+    S.tempo = locked ? Math.round(60000 / period) : 0;
+    // Punches: fast envelopes against slow ones.
+    let lowRaw = 0; for (let b = 0; b < BASS_END; b++) lowRaw += raw[b]; lowRaw *= g / BASS_END;
+    bassFast += (lowRaw - bassFast) * Math.min(1, dt * (lowRaw > bassFast ? 40 : 9));
+    bassSlow += (lowRaw - bassSlow) * Math.min(1, dt * 1.2);
+    lvlFast += (S.level - lvlFast) * Math.min(1, dt * (S.level > lvlFast ? 40 : 9));
+    lvlSlow += (S.level - lvlSlow) * Math.min(1, dt * 1.2);
+    S.bassHit = S.silent ? 0 : Math.min(1, Math.max(0, bassFast / Math.max(bassSlow, 0.02) - 1) * 1.6);
+    S.hit = S.silent ? 0 : Math.min(1, Math.max(0, lvlFast / Math.max(lvlSlow, 0.02) - 1) * 3);
     if (S.silent) { S.bass *= 0.9; S.mid *= 0.9; S.treb *= 0.9; S.level *= 0.9; }
     return S;
   };

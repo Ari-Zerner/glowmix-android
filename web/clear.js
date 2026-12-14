@@ -8,7 +8,7 @@
 precision highp float;
 uniform sampler2D uPrev, uData;
 uniform vec2 uRes;
-uniform float uTime, uBass, uMid, uTreb, uLevel, uBeat, uPitch, uTravel, uFrame;
+uniform float uTime, uBass, uMid, uTreb, uLevel, uBeat, uPitch, uTravel, uFrame, uBassHit, uHit;
 in vec2 vUv; out vec4 o;
 float asp() { return uRes.x / uRes.y; }
 float spec(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., .125)).r; }
@@ -18,7 +18,9 @@ vec3 pal(float x) { x = clamp(x, 0., 1.);
   vec3 a = vec3(1., .22, .45), b = vec3(.68, .3, 1.), c = vec3(.2, .82, 1.);
   return x < .5 ? mix(a, b, x * 2.) : mix(b, c, x * 2. - 1.); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-vec3 prev(vec2 uv) { return texture(uPrev, uv).rgb; }
+// The last frame, minus a hair: 8-bit feedback multiplied by a decay near 1 never reaches black (it rounds back up).
+vec3 prev(vec2 uv) { return max(texture(uPrev, uv).rgb - 1.6 / 255., 0.); }
+vec3 kept(vec2 uv) { return texture(uPrev, uv).rgb; }   // for scrolling history, which must not fade per frame
 vec2 centred() { return (vUv - .5) * vec2(asp(), 1.); }
 vec2 uncentre(vec2 p) { return p / vec2(asp(), 1.) + .5; }
 `;
@@ -52,7 +54,7 @@ void main() {
 void main() {
   vec2 p = centred(); float r = length(p), ax = abs(atan(p.x, -p.y)) / 3.14159;
   float n = 36., fx = ax * n, f = fract(fx), bx = (floor(fx) + .5) / n;
-  float r0 = .15 + .08 * uBass + .03 * uBeat, h = spec(bx) * .27;
+  float r0 = .14 + .05 * uBass + .08 * uBassHit + .02 * uBeat, h = spec(bx) * .27;
   float gap = step(.18, f) * step(f, .82);
   vec3 c = pal(bx);
   vec3 col = c * step(r0, r) * step(r, r0 + h) * gap * (.5 + .8 * (r - r0) / max(h, .01));
@@ -73,7 +75,7 @@ void main() {
 void main() {
   vec2 p = centred(); float r = length(p), x = atan(p.y, p.x) / 6.28318 + .5;
   float xx = x < .5 ? x * 2. : 2. - x * 2.;
-  float R = .2 + .09 * uBass + wav(xx) * .1 * (.5 + uLevel), d = abs(r - R);
+  float R = .2 + .05 * uBass + .09 * uBassHit + wav(xx) * .1 * (.5 + uLevel), d = abs(r - R);
   vec3 col = pal(uPitch) * (smoothstep(.006, 0., d) + .35 * exp(-d * 50.));
   float a = .004 + .02 * uMid; mat2 m = mat2(cos(a), -sin(a), sin(a), cos(a));
   o = vec4(max(col, prev(uncentre(m * p * .975)) * .9), 1.);
@@ -81,10 +83,10 @@ void main() {
     { id: 'bloom', name: 'Bass Bloom', tags: ['🥁 bass → the centre swells', '💥 each beat → a ring flies out', '✨ highs → sparkles'], frag: `
 void main() {
   vec2 p = centred(); float r = length(p);
-  float R = .05 + .22 * uBass;
+  float R = .04 + .08 * uBass + .2 * uBassHit;
   vec3 c = pal(.08 + .3 * uMid);
   vec3 col = c * (smoothstep(R, R * .55, r) * .9 + exp(-max(0., r - R) * 14.) * .3 * uBass);
-  col += pal(uPitch) * smoothstep(.012, 0., abs(r - R - .012)) * smoothstep(.65, 1., uBeat) * 1.6;
+  col += pal(uPitch) * smoothstep(.014, 0., abs(r - R - .014)) * smoothstep(.6, 1., uBeat) * 2.;
   float h = hash(floor(vUv * uRes / 7.) + floor(uTime * 18.));
   col += pal(.95) * step(1. - .05 * uTreb * uTreb, h) * smoothstep(.12, .45, r);
   o = vec4(max(col, prev(uncentre(p * .962)) * .92), 1.);
@@ -92,18 +94,18 @@ void main() {
     { id: 'tunnel', name: 'Beat Tunnel', tags: ['💥 each beat → a bright ring rushes at you', '⚡ louder → faster', '🌈 colour = the main pitch'], frag: `
 void main() {
   vec2 p = centred(); float r = length(p);
-  float sp = 1.02 + .05 * uLevel + .03 * uBeat;
+  float sp = 1.012 + .02 * uLevel + .06 * uHit + .035 * uBeat;
   vec3 pv = prev(uncentre(p / sp)) * .982;
   float d = max(abs(p.x), abs(p.y));
-  vec3 col = pal(uPitch) * smoothstep(.008, 0., abs(d - .045)) * (.04 + .3 * uLevel + 2.2 * uBeat * uBeat);
-  col += vec3(1.) * smoothstep(.025, 0., r) * .25 * uBass;
+  vec3 col = pal(uPitch) * smoothstep(.008, 0., abs(d - .045)) * (.03 + .15 * uLevel + smoothstep(.8, 1., uBeat) * (1.4 + uBassHit));
+  col += pal(uPitch) * smoothstep(.04, 0., r) * .5 * uBassHit;
   o = vec4(max(col, pv), 1.);
 }` },
     { id: 'waterfall', name: 'Song Waterfall', tags: ['🎼 the song so far scrolls up', '🎚 low notes left, high notes right', '💡 brighter = louder'], frag: `
 void main() {
   float px = 1. / uRes.y;
   if (vUv.y < 2.5 * px) { float v = spec(vUv.x); o = vec4(pal(vUv.x) * v * v * 1.35, 1.); return; }
-  o = vec4(prev(vUv - vec2(0., 2. * px)) * .997, 1.);
+  o = vec4(kept(vUv - vec2(0., 2. * px)) * .996, 1.);
 }` },
     { id: 'stars', name: 'Star Rush', tags: ['⚡ louder → you fly faster', '✨ each star glows with its own pitch', '💥 beats → stars flare'], frag: `
 void main() {
@@ -135,7 +137,7 @@ void main() {
 void main() {
   float px = 1. / uRes.y, x = vUv.x, pitch = abs(x - .5) * 2.;
   float win = smoothstep(1., .5, pitch) * smoothstep(0., .08, 1. - pitch);
-  vec3 pv = prev(vUv - vec2(0., 1.5 * px)) * .996;
+  vec3 pv = kept(vUv - vec2(0., 1.5 * px)) * .994;
   // Every 6th frame stamp a new line with black beneath it: newer lines hide the older ones scrolling up behind.
   if (mod(uFrame, 6.) < 1.) {
     float base = .08, yc = base + spec(pitch) * .42 * win + .006 * hash(vec2(floor(x * 240.), uFrame)) * win;
@@ -233,7 +235,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     if (!gl || !current) return;
     resize();
     const dt = Math.min(0.1, (t - (lastT || t)) / 1000); lastT = t; frameNo++;
-    travel = (travel + dt * (0.03 + 0.45 * S.level + 0.25 * S.beat)) % 1000;
+    travel = (travel + dt * (0.03 + 0.3 * S.level + 0.5 * (S.hit || 0) + 0.25 * S.beat)) % 1000;
     data.fill(0);
     data.set(S.spec, 0); data.set(S.peaks, 256); data.set(S.wave, 512);
     gl.bindTexture(gl.TEXTURE_2D, dataTex);
@@ -246,7 +248,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     const set = (k, v) => { if (u[k]) gl.uniform1f(u[k], v); };
     if (u.uRes) gl.uniform2f(u.uRes, w, h);
     set('uTime', t / 1000); set('uBass', S.bass); set('uMid', S.mid); set('uTreb', S.treb); set('uLevel', S.level);
-    set('uBeat', S.beat); set('uPitch', S.pitch); set('uTravel', travel); set('uFrame', frameNo % 10000);
+    set('uBeat', S.beat); set('uBassHit', S.bassHit || 0); set('uHit', S.hit || 0); set('uPitch', S.pitch); set('uTravel', travel); set('uFrame', frameNo % 10000);
     quad();
     front = back;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);

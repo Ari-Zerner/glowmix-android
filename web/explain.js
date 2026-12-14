@@ -20,8 +20,12 @@ half-life, so quiet and loud songs both fill the screen. The Gentle/Wild slider 
 <li><b>Fast up, slow down.</b> Each band jumps up within a frame or two and falls back over about 150 ms; peak marks
 hold and fall at a steady rate, like a hi-fi meter.</li>
 <li><b>Bass, mids, highs.</b> Averages of 40–150 Hz, 150 Hz–2.2 kHz and above.</li>
-<li><b>Beats.</b> Spectral flux: how much the low bands <i>rose</i> since the last frame. A beat fires when that jump
-beats its running average by 1.6 standard deviations, at most once every 260 ms.</li>
+<li><b>Hits.</b> Because auto gain keeps levels steady, the punch comes from comparing a fast bass envelope (rising
+instantly, falling in ~100 ms) with its one-second average: a kick drum is a sudden jump above that average.</li>
+<li><b>Beats.</b> Spectral flux (how much the low bands <i>rose</i> since the last frame) marks onsets. Every half
+second, an autocorrelation of the last 6 s of onsets finds the tempo (67–180 bpm) and a comb filter finds where the
+beats fall; a beat clock then ticks on the beat, nudged by real hits. Until it locks (a few seconds into a song),
+or if the music has no steady pulse, beats come straight from the onsets.</li>
 <li><b>Main pitch.</b> The loudness-weighted average band, smoothed over about half a second: it sets colour where a
 look has one colour.</li>
 <li><b>Colour means pitch.</b> Pink is low, purple middle, blue high, in every clear look.</li>

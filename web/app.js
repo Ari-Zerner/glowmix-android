@@ -146,7 +146,7 @@ function show(id, blend = BLEND, record = true) {
     const changed = setEngine('dreamy');
     viz.loadPreset(allPresets[id], changed ? 0 : blend);
   }
-  current = id; lastSwitch = t;
+  current = id; lastSwitch = t; beatsSince = 0;
   (window.__glowmix.log = window.__glowmix.log || []).push((record ? 'show ' : 'hist ') + id.slice(0, 20));
   if (record) { history = history.slice(0, histPos + 1); history.push(id); if (history.length > 200) history.shift(); histPos = history.length - 1; }
   describe(id, blend > 0);
@@ -236,7 +236,7 @@ async function useMic() {
 }
 
 // ---------- render loop ----------
-let frames = 0;
+let frames = 0, beatsSince = 0;
 function frame(t) {
   requestAnimationFrame(frame);
   if (!viz) return;
@@ -260,8 +260,11 @@ function frame(t) {
     else if (ANDROID && !mediaStream && !quietHintShown && t - quietSince > 12000 && started) { quietHintShown = true; toast('No sound yet. Play something in Spotify.'); }
   }
   // Change look on a beat once the time is up (or 4 s later if no beat comes), so changes land with the music.
+  // Changes land on a beat; with the tempo locked, on a multiple of 8 beats since the last change, so they keep
+  // following the song's phrases (or 6 s late at most).
+  if (S.onBeat) beatsSince++;
   const due = settings.interval > 0 && t - lastSwitch > settings.interval * 1000;
-  if (due && (S.onBeat || t - lastSwitch > settings.interval * 1000 + 4000)) next();
+  if (due && ((S.onBeat && (!S.tempo || beatsSince % 8 === 0)) || t - lastSwitch > settings.interval * 1000 + 6000)) next();
 }
 
 // ---------- UI ----------
