@@ -58,7 +58,7 @@ vec2 gravRes() { return tall() ? uRes.yx : uRes; }
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
   // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it (Ari 7014).
-  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy']);
+  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly']);
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
     waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
   let palOverride = null; const lookPal = {};
@@ -552,6 +552,42 @@ void main() {
   col += vec3(1.) * step(.975, h) * smoothstep(.4, .0, length(fract(cell) - .5)) * (arm * .8 + .15) * (.35 + uTreb) * step(r, .55);
   col += mix(pal(0.), vec3(1.), .4) * exp(-r * (16. - 5. * uBeat)) * (.5 + .7 * uBass + .6 * uBeat);
   o = vec4(max(col, prev(vUv) * .45), 1.);
+}` },
+    { id: 'storm', name: 'Thunderstorm', pal: 'ice', tags: ['⚡ every beat strikes lightning, low sounds left, high sounds right', '🥁 bass → the clouds glow', '📏 louder beats → brighter bolts'], frag: `
+void main() {
+  vec2 q = grav(), G = gravRes(); float A = G.x / G.y; vec2 p = vec2(q.x * A, q.y);
+  float cl = smoothstep(.62, .95, q.y + .06 * sin(p.x * 4. + uTravel * 2.) + .04 * sin(p.x * 11. - uTravel * 3.));
+  vec3 col = mix(vec3(.008, .01, .025), pal(.25) * (.06 + .3 * uBass + .35 * uBeat), cl);
+  col += pal(.25) * .12 * uBeat * (1. - q.y);   // the land lit by the flash
+  if (uBeat > .8) {
+    // The bolt's path is fixed by which beat this is; where it lands follows the sound's pitch.
+    float bi = floor(uDance + .5), x = (.12 + .76 * uPitch) * A;
+    float yy = (.8 - q.y) / .8 * 14., si = floor(yy), sf = fract(yy);
+    float o0 = si < .5 ? 0. : (hash(vec2(si, bi)) - .5) * .11, o1 = (hash(vec2(si + 1., bi)) - .5) * .11;
+    float bx = x + mix(o0, o1, sf), d = abs(p.x - bx) * step(0., yy) * step(q.y, .8) + step(.8, q.y) + step(14., yy);
+    col += vec3(1.) * smoothstep(.004, 0., d) * uBeat + pal(.6) * exp(-d * 60.) * .6 * uBeat;
+  }
+  o = vec4(max(col, prev(vUv) * .8), 1.);
+}` },
+    { id: 'butterfly', name: 'Butterfly', pal: 'candy', tags: ['🦋 the wings beat with the music, two beats per flap', '🌈 colour bands from body to wingtip = low notes to high notes', '📏 louder → that band shines; bass → the eyespots grow'], frag: `
+float ell(vec2 p, vec2 c, vec2 r, float a) { p -= c; float ca = cos(a), sa = sin(a); return length(mat2(ca, -sa, sa, ca) * p / r); }
+void main() {
+  vec2 p = centred(); float flap = .35 + .65 * abs(cos(uDance * 1.5708));
+  vec2 w = vec2(abs(p.x) / flap, p.y - .02);
+  float s = 1.05 + .12 * uLevel;
+  float up = ell(w, vec2(.2, .11) * s, vec2(.21, .15) * s, .45), lo = ell(w, vec2(.15, -.12) * s, vec2(.13, .12) * s, -.5);
+  float wing = min(up, lo), inside = smoothstep(1., .96, wing);
+  float u = clamp(length(w) / (.42 * s), 0., 1.), v = spec(u);
+  float vein = smoothstep(.08, 0., abs(fract(atan(w.y, w.x) * 2.5) - .5)) * .35;
+  vec3 col = pal(u) * inside * (.25 + 1.1 * v) * (1. - vein);
+  col += pal(u) * smoothstep(.06, 0., abs(wing - 1.)) * .8;   // the wing's edge
+  float eye = ell(w, vec2(.26, .14) * s, vec2(1.) * (.025 + .04 * uBass + .02 * uBassHit), 0.);
+  col = mix(col, pal(1. - u) * (.8 + .6 * uBeat), smoothstep(1., .85, eye) * inside);
+  col = mix(col, vec3(.015), smoothstep(.5, .4, eye) * inside);
+  col *= mix(1., .55, smoothstep(.6, 1., 1. - flap));   // wings tilted away look darker
+  float body = length(vec2(p.x * 3.2, max(abs(p.y + .02) - .12, 0.)));
+  col += mix(pal(uPitch), vec3(1.), .3) * smoothstep(.04, .015, body);
+  o = vec4(max(col, prev(vUv) * .5), 1.);
 }` },
     { id: 'city', name: 'Night City', pal: 'neon', tags: ['🏙 a building per pitch, low notes left', '🪟 louder → more windows light up', '🥁 beats → the sky flashes'], frag: `
 void main() {

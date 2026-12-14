@@ -219,6 +219,18 @@ look has one colour.</li>
       ['Stars sparkling', 'hi-hats, cymbals, bright sounds'],
       ['The galaxy turning faster', 'louder music'],
     ]],
+    storm: ['A night storm where the beat is the lightning.', [
+      ['A lightning strike', 'a beat'],
+      ['A strike on the left / right', 'the sound low / high at that moment'],
+      ['The clouds glowing', 'bass'],
+      ['A brighter bolt', 'a harder beat'],
+    ]],
+    butterfly: ['A butterfly whose wings are painted by the spectrum and beat in time with the song.', [
+      ['The wings flapping', 'the beat (one flap every two beats)'],
+      ['A band of the wing shining', 'its pitch getting louder (low notes by the body, high notes at the tips)'],
+      ['The eyespots growing', 'bass and kick drums'],
+      ['Bigger wings', 'louder music'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],
