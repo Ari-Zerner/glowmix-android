@@ -77,7 +77,7 @@ def browser_mode(b, url):
     check('browser: the demo beat is heard as beats', p.evaluate('window.__glowmix.beats') > 2)
     lit = canvas_lit(p); check('browser: clear look draws', lit > 0.5, f'avg={lit:.1f}')
     p.keyboard.press('l'); p.wait_for_timeout(300)
-    check('browser: L opens the look picker on Clear', p.is_visible('#picker') and p.locator('#pk-grid .pk').count() == 11)
+    check('browser: L opens the look picker on Clear', p.is_visible('#picker') and p.locator('#pk-grid .pk').count() == p.evaluate('GlowClear.LOOKS.length'))
     p.click('#pk-tabs .chip:nth-child(2)'); p.wait_for_timeout(300)
     check('browser: Dreamy tab lists the MilkDrop looks', p.locator('#pk-grid .pk').count() >= 245)
     p.fill('#pk-search', 'bass'); p.wait_for_timeout(300)

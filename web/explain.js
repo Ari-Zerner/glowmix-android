@@ -100,6 +100,19 @@ look has one colour.</li>
       ['A tall new ridge hiding the ones behind', 'a loud moment'],
       ['Lines marching back into the distance', 'time passing'],
     ]],
+    sparks: ['Every note throws up sparks from where it sits on the pitch line along the bottom, like embers off a fire.', [
+      ['Sparks rising on the left', 'bass notes'],
+      ['Sparks rising on the right', 'high notes, cymbals'],
+      ['A big burst', 'a beat'],
+      ['Sparks shooting up faster', 'the music suddenly getting louder'],
+    ]],
+    kaleido: ['A six-fold flower drawn from the spectrum: the further from the centre, the higher the pitch.', [
+      ['A fat centre', 'lots of bass'],
+      ['Petals widening halfway out', 'voices and instruments'],
+      ['Long, spiky tips', 'bright highs: cymbals, hi-hats'],
+      ['Turning faster', 'louder music'],
+      ['A bloom of echoes outward', 'a beat'],
+    ]],
   };
   const table = (rows) => '<table class="seehear"><tr><th>You see</th><th></th><th>You hear</th></tr>' +
     rows.map(([see, hear]) => `<tr><td>${esc(see)}</td><td class="arrow">←</td><td>${esc(hear)}</td></tr>`).join('') + '</table>';

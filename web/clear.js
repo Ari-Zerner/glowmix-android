@@ -148,6 +148,32 @@ void main() {
   }
   o = vec4(pv, 1.);
 }` },
+    { id: 'sparks', name: 'Sound Sparks', tags: ['✨ every spark is a note, rising from its pitch (low left, high right)', '💥 beats → a burst of sparks', '⚡ sudden loudness → they shoot up faster'], frag: `
+void main() {
+  float px = 1. / uRes.y;
+  float curl = sin(vUv.y * 9. + uTime * 1.3) * .0012;
+  vec3 pv = kept(vUv - vec2(curl, 4. * px * (1. + 2.5 * uHit))) * .986;
+  vec3 col = vec3(0);
+  if (vUv.y < .07) {
+    float cells = 72., cx = floor(vUv.x * cells), bx = (cx + .5) / cells, v = spec(bx);
+    float fire = step(1. - v * v * .45 - .35 * uBeat * v, hash(vec2(cx, uFrame)));
+    vec2 c = vec2(bx + (hash(vec2(cx, uFrame + 7.)) - .5) / cells, .02 + .03 * hash(vec2(cx, uFrame + 3.)));
+    vec2 d = (vUv - c) * vec2(asp(), 1.);
+    col = pal(bx) * fire * smoothstep(.009, 0., length(d)) * (1.8 + uBeat);
+  }
+  o = vec4(max(col, pv), 1.);
+}` },
+    { id: 'kaleido', name: 'Kaleidoscope Flower', tags: ['🌸 petal width = how loud each pitch is (centre bass, tips highs)', '⚡ louder → it turns faster', '💥 beats → it blooms outward'], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p), seg = 6.28318 / 6.;
+  float a = mod(atan(p.y, p.x) + uTravel * 2.5, seg); a = abs(a - seg * .5) / (seg * .5);
+  float bx = clamp(r / .46, 0., 1.), v = spec(bx) * (1. - .15 * bx);
+  float inside = smoothstep(v + .02, v - .02, a) * step(r, .46);
+  vec3 col = pal(bx) * inside * (.35 + .8 * v) + pal(bx) * smoothstep(.04, 0., abs(a - v)) * step(r, .46) * .6;
+  col += pal(uPitch) * smoothstep(.05, 0., r) * (.3 + uBassHit);
+  float k = .985 - .02 * uBeat;
+  o = vec4(max(col, prev(uncentre(p * k)) * .9), 1.);
+}` },
   ];
 
   const VERT = `#version 300 es
