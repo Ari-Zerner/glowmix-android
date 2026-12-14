@@ -136,6 +136,20 @@ look has one colour.</li>
       ['The curtains swaying faster', 'louder, busier music'],
       ['A glow across the sky', 'a beat'],
     ]],
+    drive: ['A drive into an 80s sunset. The mountains on the horizon are the spectrum, folded so the bass sits in the middle.', [
+      ['Tall peaks in the middle', 'bass'],
+      ['Peaks out at the edges', 'high notes and cymbals'],
+      ['The road rushing faster', 'louder music, and sudden jumps in loudness'],
+      ['The sun pulsing bigger', 'bass hits'],
+      ['The road grid flashing', 'a beat'],
+    ]],
+    lava: ['A lava lamp where each blob belongs to one part of the music.', [
+      ['The {low} blobs swelling', 'bass and kick drums'],
+      ['The middle-coloured blobs swelling', 'voices and most instruments'],
+      ['The {high} blobs swelling', 'hi-hats, cymbals, bright sounds'],
+      ['Everything glowing hotter', 'a beat'],
+      ['The blobs drifting faster', 'louder music'],
+    ]],
   };
   // Rows are written [what you see, what you hear] and shown hear → see (Ari, #visualizer 6980: more intuitive).
   const table = (rows) => '<table class="seehear"><tr><th>You hear</th><th></th><th>You see</th></tr>' +

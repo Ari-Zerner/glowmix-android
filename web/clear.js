@@ -39,7 +39,7 @@ vec2 uncentre(vec2 p) { return p / fitScale() + .5; }
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
-    waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', cover: 'glow', liquid: 'ocean', aurora: 'forest' };
+    waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', cover: 'glow', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
   let palOverride = null;
   const palOf = (id) => PALETTES[palOverride || (look(id) && look(id).pal) || LOOK_PAL[id] || 'glow'] || PALETTES.glow;
   const words = (id) => palOf(id).w;
@@ -255,6 +255,47 @@ void main() {
   col *= 1. + .5 * uBeat;
   float stars = step(.998, hash(floor(vUv * uRes / 2.))) * (.25 + .75 * uTreb) * smoothstep(.5, 1., y);
   o = vec4(max(col + stars, prev(vUv) * .55), 1.);
+}` },
+    { id: 'drive', name: 'Night Drive', pal: 'neon', tags: ['🏔 the skyline is the spectrum, low notes left', '🚗 louder → you drive faster', '🌅 bass → the sun pulses; beats flash the road'], frag: `
+void main() {
+  vec2 uv = vUv; float hz = .42;
+  vec3 col = vec3(0);
+  if (uv.y > hz) {
+    float y = uv.y - hz;
+    // Sun: grows with the bass, striped like an 80s sunset.
+    vec2 sp = (uv - vec2(.5, hz + .2)) * fitScale();
+    float r = length(sp), R = .14 + .04 * uBass + .05 * uBassHit;
+    float stripes = step(.5, fract((uv.y - hz) * 40.)) + step(hz + .2, uv.y);
+    col += mix(pal(0.), vec3(1., .85, .35), clamp((uv.y - hz) / .35, 0., 1.)) * smoothstep(R, R - .006, r) * min(stripes, 1.);
+    col += pal(.3) * .25 * exp(-r * 6.) * (.5 + uBass);
+    // Skyline: the spectrum as mountains, mirrored so bass sits in the middle.
+    float bx = abs(uv.x - .5) * 2., m = .03 + .3 * spec(bx);
+    if (y < m) col = pal(bx) * (.25 + .5 * y / m) + pal(bx) * smoothstep(.006, 0., m - y);
+  } else {
+    // Road grid in perspective, scrolling with the music.
+    float z = .5 / max(hz - uv.y, .001), x = (uv.x - .5) * z;
+    float gz = fract(z * .5 - uTravel * 6.), gx = fract(x * 2.);
+    float line = max(smoothstep(.04 * z, 0., min(gz, 1. - gz)), smoothstep(.03 * z, 0., min(gx, 1. - gx)));
+    float fade = exp(-z * .08);
+    col = pal(.95) * line * fade * (.5 + .9 * uBeat) + pal(.5) * .08 * fade * uBeat;
+  }
+  o = vec4(max(col, prev(vUv) * .35), 1.);
+}` },
+    { id: 'lava', name: 'Lava Lamp', pal: 'sunset', tags: ['🫧 three blobs: bass, voices, highs', '📏 each one swells when its part is loud', '💥 beats → they glow hotter'], frag: `
+void main() {
+  vec2 p = centred(); float t = uTravel * 2.;
+  float f = 0.; vec3 tint = vec3(0); float wsum = 0.;
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i), band = mod(fi, 3.);
+    float amt = band < .5 ? uBass + .6 * uBassHit : band < 1.5 ? uMid : uTreb;
+    vec2 c = vec2(sin(t * (.5 + .13 * fi) + fi * 1.9) * .32, sin(t * (.37 + .11 * fi) + fi * 2.7) * .3);
+    float r = .05 + .09 * amt, w = r * r / max(dot(p - c, p - c), 1e-4);
+    f += w; tint += pal(band * .45 + .05) * w; wsum += w;
+  }
+  tint /= wsum;
+  float edge = smoothstep(.9, 1.1, f);
+  vec3 col = tint * edge * (.7 + .5 * uBeat) + tint * .25 * smoothstep(.35, 1., f) * (1. - edge);
+  o = vec4(max(col, prev(vUv) * .5), 1.);
 }` },
   ];
 
