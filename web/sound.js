@@ -104,7 +104,8 @@
     const atk = Math.min(1, dt * 30), rel = Math.min(1, dt * 7);
     let wsum = 0, psum = 0;
     for (let b = 0; b < BANDS; b++) {
-      const v = Math.min(1.2, Math.sqrt(Math.max(0, raw[b] * g)) * 0.95);
+      // A gentler curve than square root keeps quiet bands visibly shorter than loud ones; capped at 1 so nothing pins.
+      const v = Math.min(1, Math.pow(Math.max(0, raw[b] * g), 0.7) * 0.88);
       S.spec[b] += (v - S.spec[b]) * (v > S.spec[b] ? atk : rel);
       if (S.spec[b] >= peakHold[b]) { peakHold[b] = S.spec[b]; S.peaks[b] = S.spec[b]; }
       else { S.peaks[b] = Math.max(S.spec[b], S.peaks[b] - dt * 0.45); peakHold[b] = S.peaks[b]; }
