@@ -58,7 +58,7 @@ vec2 gravRes() { return tall() ? uRes.yx : uRes; }
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
   // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it (Ari 7014).
-  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly']);
+  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy']);
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
     waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
   let palOverride = null; const lookPal = {};
@@ -520,6 +520,38 @@ void main() {
     col += pal(u) * smoothstep(.007, 0., abs(p.x - x)) * (1. - yy / len) * (.5 + 1.1 * v);
   }
   o = vec4(max(col, prev(vUv + vec2(0., .0025)) * .86), 1.);
+}` },
+    { id: 'vinyl', name: 'Record Player', pal: 'sunset', tags: ['💿 the record\'s grooves light up by pitch: low notes at the rim, high notes near the label', '📏 louder → brighter grooves', '🥁 beats → the label flashes'], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p), a = atan(p.y, p.x), R = .44;
+  float spin = a - uTravel * 9.;
+  vec3 col = vec3(0);
+  if (r < R) {
+    float pitch = clamp(1. - (r - .11) / (R - .11), 0., 1.), v = spec(pitch);
+    float groove = .5 + .5 * sin(r * 950.);
+    float along = .65 + .35 * abs(swav(fract(spin / 6.28318)));   // the wave itself, spinning with the record
+    col = vec3(.025) + vec3(.035) * groove + vec3(.12) * pow(abs(cos(spin)), 60.) * groove;
+    col += pal(pitch) * sqrt(v) * v * along * (.45 + .55 * groove) * 2.;
+    if (r < .11) {
+      col = mix(pal(uPitch), pal(fract(uPitch + .5)), step(.075, r)) * (.45 + .55 * uBeat);
+      col *= smoothstep(.009, .013, r) * (.85 + .15 * cos(spin * 2.));
+    }
+  }
+  col += pal(uPitch) * smoothstep(.006, 0., abs(r - R)) * (.3 + .5 * uLevel);
+  o = vec4(col, 1.);
+}` },
+    { id: 'galaxy', name: 'Galaxy', pal: 'glow', tags: ['🌌 a spiral galaxy: bass at the core, highs at the edge', '📏 louder → that ring of the arms shines brighter', '⚡ louder → it turns faster'], frag: `
+void main() {
+  vec2 p = centred(); float ro = uTravel * 3., cr = cos(ro), sr = sin(ro);
+  vec2 g = p * .8; g.y /= .62; g = mat2(cr, -sr, sr, cr) * g;   // tilt the disc away from us, then turn it
+  float r = length(g), a = atan(g.y, g.x);
+  float pitch = clamp(r / .5, 0., 1.), v = spec(pitch);
+  float arm = pow(.5 + .5 * cos((a - log(r + .03) * 2.4) * 2.), 3.);
+  vec3 col = pal(pitch) * (arm * (.2 + 1.1 * sqrt(v)) + .05) * smoothstep(.55, .05, r);
+  vec2 cell = g * 55.; float h = hash(floor(cell));
+  col += vec3(1.) * step(.975, h) * smoothstep(.4, .0, length(fract(cell) - .5)) * (arm * .8 + .15) * (.35 + uTreb) * step(r, .55);
+  col += mix(pal(0.), vec3(1.), .4) * exp(-r * (16. - 5. * uBeat)) * (.5 + .7 * uBass + .6 * uBeat);
+  o = vec4(max(col, prev(vUv) * .45), 1.);
 }` },
     { id: 'city', name: 'Night City', pal: 'neon', tags: ['🏙 a building per pitch, low notes left', '🪟 louder → more windows light up', '🥁 beats → the sky flashes'], frag: `
 void main() {

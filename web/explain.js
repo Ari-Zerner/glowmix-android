@@ -207,6 +207,18 @@ look has one colour.</li>
       ['Tentacles waving faster', 'louder music'],
       ['A brighter bell', 'louder music'],
     ]],
+    vinyl: ['A spinning record whose grooves light up with the song: low notes at the rim, high notes near the label.', [
+      ['A bright band of grooves', 'that pitch getting louder'],
+      ['Light flickering along the grooves', 'the sound wave itself, spinning with the record'],
+      ['The record spinning faster', 'louder music'],
+      ['The label flashing', 'a beat'],
+    ]],
+    galaxy: ['A spiral galaxy seen at an angle. Its arms are the spectrum: bass at the core, high notes at the outer edge.', [
+      ['A ring of the arms brightening', 'that pitch getting louder'],
+      ['A blazing core', 'bass, and a flare on each beat'],
+      ['Stars sparkling', 'hi-hats, cymbals, bright sounds'],
+      ['The galaxy turning faster', 'louder music'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],
