@@ -288,6 +288,16 @@ look has one colour.</li>
       ['The bottom rows lit', 'bass and low voices'],
       ['The top rows lit', 'cymbals and bright sounds'],
     ]],
+    balls: ['A row of bouncing balls, one per pitch, thrown up by the music and pulled back down.', [
+      ['A ball thrown high', 'its pitch getting loud (low notes on the left)'],
+      ['A ball falling back', 'that pitch getting quieter'],
+      ['A ball squashing on the floor', 'that pitch going quiet'],
+    ]],
+    planet: ['A ringed planet whose rings are the spectrum: low notes on the inner rings, high notes on the outer ones.', [
+      ['A ring shining', 'its pitch getting louder'],
+      ['The planet glowing and swelling', 'bass, and a pulse on each beat'],
+      ['The planet\'s bands drifting', 'the music as a whole'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],

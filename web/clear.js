@@ -58,7 +58,7 @@ vec2 gravRes() { return tall() ? uRes.yx : uRes; }
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
   // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it (Ari 7014).
-  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire', 'rain', 'tree', 'dandelion', 'lanterns', 'globe']);
+  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire', 'rain', 'tree', 'dandelion', 'lanterns', 'globe', 'planet']);
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
     waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
   let palOverride = null; const lookPal = {};
@@ -772,6 +772,41 @@ void main() {
     col = pal(b) * (smoothstep(.02, -.02, d) * (.25 + 1.1 * v) + exp(-max(d, 0.) * 14.) * .3 * v);
   }
   o = vec4(max(col, prev(vUv) * .5), 1.);
+}` },
+    { id: 'balls', name: 'Bouncing Balls', pal: 'candy', tags: ['🏀 a ball per pitch, low notes left', '📏 louder → it\'s thrown higher, then falls back', '💥 they squash when they land'], frag: `
+void main() {
+  vec2 q = grav(), G = gravRes(); float A = G.x / G.y; vec2 p = vec2(q.x * A, q.y);
+  float N = clamp(floor(A * 10.), 8., 16.), floorY = .06; vec3 col = vec3(0);
+  for (int i = 0; i < 16; i++) {
+    float fi = float(i); if (fi >= N) break;
+    float b = (fi + .5) / N, pk = peak(b), R = min(.045, A / N * .38);
+    float y = floorY + R + pk * .8;
+    float squash = smoothstep(.06, 0., pk) * .35;   // landing: wider and flatter
+    vec2 d = (p - vec2(b * A, y - squash * R)) / vec2(R * (1. + squash), R * (1. - squash));
+    float r = length(d);
+    col += pal(b) * (smoothstep(1., .9, r) * (.55 + .5 * (1. - length(d - vec2(-.35, .35)) * .6)) + exp(-max(r - 1., 0.) * 6.) * .15);
+    col += pal(b) * .25 * exp(-abs(p.x - b * A) / R * 1.5) * smoothstep(.02, 0., abs(q.y - floorY)) * (1. - pk);   // shadow-glow on the floor
+  }
+  col += vec3(.25) * smoothstep(.003, 0., abs(q.y - floorY));
+  o = vec4(max(col, prev(vUv) * .35), 1.);
+}` },
+    { id: 'planet', name: 'Ringed Planet', pal: 'sunset', tags: ['🪐 the rings are the spectrum: low notes inside, high notes outside', '📏 louder → that ring shines', '🥁 bass → the planet glows'], frag: `
+void main() {
+  vec2 p = centred(); float tilt = .32;
+  float ro = uTravel * .6, cr = cos(.35), sr = sin(.35);
+  vec2 q = mat2(cr, -sr, sr, cr) * p;
+  vec2 e = vec2(q.x, q.y / tilt); float re = length(e);
+  float pr = .15 + .015 * uBass, pd = length(q);
+  vec3 col = vec3(0);
+  // Rings: hidden behind the planet on the far side, crossing in front of it on the near side.
+  float u = (re - .2) / .23, inRing = step(0., u) * step(u, 1.);
+  float v = spec(clamp(u, 0., 1.)), lanes = .6 + .4 * sin(re * 260.);
+  vec3 ring = pal(u) * inRing * (.1 + 1.1 * v) * lanes;
+  float front = step(0., -q.y);
+  vec3 planet = mix(pal(.15), pal(.55), .5 + .5 * sin(q.y * 40. + ro)) * (.35 + .5 * uBass + .4 * uBeat) * smoothstep(pr, pr - .004, pd) * (.6 + .4 * dot(normalize(vec3(q, sqrt(max(pr * pr - pd * pd, 0.)))), normalize(vec3(-.4, .5, .7))));
+  col = step(pd, pr) > .5 ? (front > .5 && inRing > .5 ? planet * .3 + ring : planet) : ring;
+  col += pal(.2) * exp(-max(pd - pr, 0.) * 25.) * .25 * (.5 + uBass);
+  o = vec4(max(col, prev(vUv) * .3), 1.);
 }` },
     { id: 'city', name: 'Night City', pal: 'neon', tags: ['🏙 a building per pitch, low notes left', '🪟 louder → more windows light up', '🥁 beats → the sky flashes'], frag: `
 void main() {
