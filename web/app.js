@@ -607,13 +607,17 @@ function pollRoute() {
 }
 
 // ---------- start ----------
+// Android phone in a browser: offer the app on the start screen, in Settings and as a pill under the picture.
+const APK_OFFER = /Android/i.test(navigator.userAgent) && !ANDROID && location.protocol === 'https:';
+if (APK_OFFER) { $('apk-row').hidden = false; $('get-app-pill').hidden = false; }
 function openStart() {
   started = false;
   $('start').hidden = false; $('start-err').hidden = true;
   const canTab = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad/i.test(navigator.userAgent);
   $('src-tab').hidden = !canTab; $('tab-hint').hidden = !canTab;
-  const apk = /Android/i.test(navigator.userAgent) && !ANDROID && location.protocol === 'https:';
-  $('get-apk').hidden = !apk; $('apk-hint').hidden = !apk;
+  $('get-apk').hidden = !APK_OFFER; $('apk-hint').hidden = !APK_OFFER;
+  // On an Android phone the app is the best way in, so it goes first (Ari, #visualizer 6986: it wasn't obvious).
+  if (APK_OFFER) { const card = $('get-apk').parentElement; card.insertBefore($('apk-hint'), $('src-tab')); card.insertBefore($('get-apk'), $('apk-hint')); }
 }
 function begin() {
   $('start').hidden = true; started = true; quietSince = performance.now();

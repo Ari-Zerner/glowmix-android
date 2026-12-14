@@ -194,3 +194,5 @@ canvas.off { opacity: 0; pointer-events: none; }
 .ui .bottom .np-ctl button { flex: none; }
 .ui .corner button b, .ui .bottom button b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .steps { padding-left: 20px; line-height: 1.5; } .steps li { margin: 10px 0; } .steps button { margin-right: 6px; }
+a.np-allow { text-decoration: none; text-align: center; color: inherit; }
+a.btnlike { display: inline-block; text-decoration: none; color: inherit; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.14); }
