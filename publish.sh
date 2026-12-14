@@ -23,7 +23,7 @@ else
   APK=$(./sign.sh "$R" | tail -1); N=$(gh run view "$R" -R $REPO --json number -q .number)
   F=$(dirname "$APK")/Glowmix-0.1.$N.apk; cp "$APK" "$F"
   printf '{"versionCode": %s, "versionName": "0.1.%s", "url": "https://download.arizerner.com/glowmix/android/Glowmix-0.1.%s.apk"}\n' "$N" "$N" "$N" > "$J"
-  app-download publish glowmix --apk "$F" --latest "$J" --from "${FROM:-scratch-visualizer}"
+  app-download publish glowmix --apk "$F" --latest "$J" --from "${FROM:-visualizer}"
 fi
 
 # Web: exactly the page CI tested (that commit's web/), plus the signed APK under a stable name.
