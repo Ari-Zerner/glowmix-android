@@ -253,6 +253,11 @@ look has one colour.</li>
       ['Branches at one level spreading and glowing', 'that pitch getting louder (low near the trunk, high at the tips)'],
       ['The tree swaying', 'the beat (one sway every two beats)'],
     ]],
+    dandelion: ['A dandelion clock: its seeds stand for pitches round the head, and each note blows one away on the breeze.', [
+      ['A seed blowing away', 'a note starting'],
+      ['A seed round the head glowing', 'its pitch sounding (low at the bottom, high at the top)'],
+      ['The head puffing up', 'bass and kick drums'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],

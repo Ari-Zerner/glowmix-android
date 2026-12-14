@@ -58,7 +58,7 @@ vec2 gravRes() { return tall() ? uRes.yx : uRes; }
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
   // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it (Ari 7014).
-  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire', 'rain', 'tree']);
+  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire', 'rain', 'tree', 'dandelion']);
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
     waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
   let palOverride = null; const lookPal = {};
@@ -659,6 +659,33 @@ void main() {
     float r = .73 + .06 * v; p /= r; scale *= r;
   }
   o = vec4(max(col, prev(vUv) * .5), 1.);
+}` },
+    { id: 'dandelion', name: 'Dandelion', pal: 'ice', tags: ['🌬 every note blows a seed off the dandelion', '🎚 seeds round the head are pitches: low at the bottom, high at the top', '🥁 bass → the head puffs up'], frag: `
+float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)); }
+void main() {
+  vec2 p = centred(), F = fitScale() * .5; vec3 col = vec3(0);
+  vec2 hc = vec2(-.12 * min(F.x, 1.), -.02);
+  float R = .13 * (1. + .18 * uBass + .1 * uBassHit);
+  col += vec3(.3, .45, .3) * smoothstep(.006, .002, seg(p, hc, vec2(hc.x - .03, -F.y))) * .6;
+  // The head: 40 seeds round it, each a pitch from the bottom (low) up both sides to the top (high).
+  float a = atan(p.y - hc.y, p.x - hc.x), r = length(p - hc);
+  float k = floor((a + 3.14159) / 6.28318 * 40.), ak = (k + .5) / 40. * 6.28318 - 3.14159;
+  float u = clamp(abs(mod(ak + 1.5708 + 3.14159, 6.28318) - 3.14159) / 3.14159, 0., 1.), v = spec(u);
+  vec2 dir = vec2(cos(ak), sin(ak)), tip = hc + dir * R;
+  col += vec3(.7) * smoothstep(.0025, 0., seg(p, hc, tip)) * .35;
+  col += pal(u) * smoothstep(.016, .004, length(p - tip)) * (.25 + .9 * v);
+  col += vec3(.9, .85, .6) * smoothstep(.025, .015, r) * .5;
+  // Seeds in flight, one per note, drifting off on the breeze.
+  for (int i = 0; i < 24; i++) {
+    vec3 n = note(i); if (n.z < .01) break; if (n.y > 4.) continue;
+    float sa = -1.5708 + n.x * 3.14159 * (fract(n.z * 9.1) > .5 ? 1. : -1.);
+    vec2 st = hc + vec2(cos(sa), sin(sa)) * R;
+    vec2 sp = st + vec2(n.y * (.18 + .1 * n.z), n.y * .07 + .03 * sin(n.y * 3. + n.x * 20.));
+    float life = 1. - n.y / 4., ds = length(p - sp);
+    col += pal(n.x) * (smoothstep(.014, .004, ds) * .9 + exp(-ds * 40.) * .25) * life;
+    col += vec3(.6) * smoothstep(.002, 0., seg(p, sp, sp - vec2(.0, .03))) * life * .5;
+  }
+  o = vec4(max(col, prev(vUv) * .6), 1.);
 }` },
     { id: 'city', name: 'Night City', pal: 'neon', tags: ['🏙 a building per pitch, low notes left', '🪟 louder → more windows light up', '🥁 beats → the sky flashes'], frag: `
 void main() {
