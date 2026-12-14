@@ -1,5 +1,5 @@
-// Glowmix offline support: network first (so updates arrive at once), the last good copy when offline.
-const CACHE = 'glowmix-v1';
+// Lumisong offline support: network first (so updates arrive at once), the last good copy when offline.
+const CACHE = 'lumisong-v1';
 self.addEventListener('install', (e) => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {

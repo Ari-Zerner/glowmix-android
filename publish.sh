@@ -21,19 +21,19 @@ if [ -n "$WEB_ONLY" ]; then
   F=$APKDIR/current.apk; curl -fsS -o "$F" "$U"; N="web-$(echo "$SHA" | cut -c1-7)"
 else
   APK=$(./sign.sh "$R" | tail -1); N=$(gh run view "$R" -R $REPO --json number -q .number)
-  F=$(dirname "$APK")/Glowmix-0.1.$N.apk; cp "$APK" "$F"
-  printf '{"versionCode": %s, "versionName": "0.1.%s", "url": "https://download.arizerner.com/glowmix/android/Glowmix-0.1.%s.apk"}\n' "$N" "$N" "$N" > "$J"
+  F=$(dirname "$APK")/Lumisong-0.1.$N.apk; cp "$APK" "$F"
+  printf '{"versionCode": %s, "versionName": "0.1.%s", "url": "https://download.arizerner.com/glowmix/android/Lumisong-0.1.%s.apk"}\n' "$N" "$N" "$N" > "$J"
   app-download publish glowmix --apk "$F" --latest "$J" --from "${FROM:-visualizer}"
 fi
 
 # Web: exactly the page CI tested (that commit's web/), plus the signed APK under a stable name.
 git archive "$SHA" web | tar -x -C "$SITE" --strip-components=1
-cp "$F" "$SITE/glowmix.apk"
+cp "$F" "$SITE/lumisong.apk"
 cat > "$SITE/vercel.json" <<'J'
 { "headers": [
   { "source": "/glowmix.apk", "headers": [{ "key": "Content-Type", "value": "application/vnd.android.package-archive" },
     { "key": "Content-Disposition", "value": "attachment; filename=Glowmix.apk" }, { "key": "Cache-Control", "value": "no-cache" }] },
-  { "source": "/(index.html|app.js|style.css|sound.js|clear.js|explain.js|looks.json|sw.js|manifest.json|make-a-look.txt)?", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+  { "source": "/(index.html|app.js|style.css|sound.js|clear.js|explain.js|sw.js|manifest.json|make-a-look.txt)?", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
   { "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "Referrer-Policy", "value": "no-referrer" }] }
 ] }
 J

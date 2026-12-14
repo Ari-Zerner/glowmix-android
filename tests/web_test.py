@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""End-to-end tests of the Glowmix page in headless Chromium (WebGL via SwiftShader).
-Covers browser mode (start screen, demo beat, keys, both engines, look picker, how-it-works pages, favourites/hidden
+"""End-to-end tests of the Lumisong page in headless Chromium (WebGL via SwiftShader).
+Covers browser mode (start screen, demo beat, keys, look picker, how-it-works pages, favourites/hidden
 persisting across reloads) and Android mode with a stubbed GlowAudio bridge (audio reaching the visualizer, now playing
 with controls, Bluetooth delay, Back, swipes, settings). Usage: web_test.py"""
 import base64, functools, http.server, math, os, sys, threading
@@ -60,7 +60,7 @@ def wait_frames(p, n=20):
 def canvas_lit(p):
     # The visualizer draws into WebGL; read back pixels to make sure it isn't a black screen.
     # Read inside a rAF queued after the render loop's, before the WebGL buffer is cleared.
-    return p.evaluate("""() => new Promise((res) => requestAnimationFrame(() => { const c = document.getElementById(window.__glowmix.engine === 'clear' ? 'c2' : 'c'); const t = document.createElement('canvas');
+    return p.evaluate("""() => new Promise((res) => requestAnimationFrame(() => { const c = document.getElementById('c2'); const t = document.createElement('canvas');
       t.width = 64; t.height = 64; const x = t.getContext('2d'); x.drawImage(c, 0, 0, 64, 64);
       const d = x.getImageData(0, 0, 64, 64).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i+1] + d[i+2];
       res(s / (64*64)); }))""")
@@ -78,31 +78,22 @@ def browser_mode(b, url):
     wait_frames(p, 30)
     first = p.evaluate('window.__glowmix.preset')
     check('browser: a look is loaded', bool(first))
-    check('browser: clear looks are the default', first.startswith('clear:') and p.evaluate('window.__glowmix.engine') == 'clear')
+    check('browser: clear looks are the default', first.startswith('clear:'))
     p.wait_for_function('window.__glowmix.beats > 2', timeout=30000)
     check('browser: the demo beat is heard as beats', p.evaluate('window.__glowmix.beats') > 2)
     lit = canvas_lit(p); check('browser: clear look draws', lit > 0.5, f'avg={lit:.1f}')
     p.keyboard.press('l'); p.wait_for_timeout(300)
-    check('browser: L opens the look picker on Clear', p.is_visible('#picker') and p.locator('#pk-grid .pk:not(.pk-make)').count() == p.evaluate('GlowClear.LOOKS.length'))
-    check('browser: tabs are All, Classic, Scenes and Loved; the bonus pack is off by default', [t.split(' (')[0] for t in p.locator('#pk-tabs .chip').all_inner_texts()] == ['All', 'Classic', 'Scenes', '♥ Loved'], str(p.locator('#pk-tabs .chip').all_inner_texts()))
-    p.keyboard.press('Escape'); p.wait_for_timeout(200)
-    p.evaluate("document.querySelector('#s-bonus .chip:nth-child(2)').click()"); p.wait_for_timeout(200)
-    p.evaluate("document.querySelector('[data-close]') && [...document.querySelectorAll('.sheet')].forEach(s => s.hidden = true)")
-    p.keyboard.press('l'); p.wait_for_timeout(300)
-    p.click('#pk-tabs .chip:has-text("MilkDrop")'); p.wait_for_timeout(300)
-    check('browser: switched on, the bonus tab lists the MilkDrop looks', p.locator('#pk-grid .pk').count() >= 150)
+    check('browser: L opens the look picker with every look', p.is_visible('#picker') and p.locator('#pk-grid .pk:not(.pk-make)').count() == p.evaluate('GlowClear.LOOKS.length'))
+    check('browser: tabs are All, Classic, Scenes and Loved', [t.split(' (')[0] for t in p.locator('#pk-tabs .chip').all_inner_texts()] == ['All', 'Classic', 'Scenes', '♥ Loved'], str(p.locator('#pk-tabs .chip').all_inner_texts()))
     p.fill('#pk-search', 'bass'); p.wait_for_timeout(300)
-    n = p.locator('#pk-grid .pk').count(); check('browser: search finds looks by what moves them', 5 < n < 378, f'n={n}')
-    p.fill('#pk-search', ''); p.click('#pk-tabs .chip:has-text("MilkDrop")'); p.wait_for_timeout(200)
+    n = p.locator('#pk-grid .pk').count(); check('browser: search finds looks by what moves them', 0 < n < p.evaluate('GlowClear.LOOKS.length'), f'n={n}')
+    p.fill('#pk-search', ''); p.click('#pk-tabs .chip:has-text("Scenes")'); p.wait_for_timeout(200)
     pick_name = p.evaluate("document.querySelector('#pk-grid .pk:nth-child(3) b').textContent")
     p.click('#pk-grid .pk:nth-child(3) .pk-info'); p.wait_for_timeout(300)
     check('browser: ⓘ opens How it works for that look', p.is_visible('#info') and p.inner_text('#info-title') == pick_name,
           f"visible={p.is_visible('#info')} title={p.inner_text('#info-title')!r} want={pick_name!r}")
-    check('browser: Dreamy explainer leads with what you see and hear, code under the hood', ('You see' in p.text_content('#info-body') or 'barely listens' in p.text_content('#info-body')) and 'How MilkDrop works' in p.text_content('#info-body details'))
     p.click('.info-actions button:has-text("Show this look")'); p.wait_for_timeout(500)
-    check('browser: Show this look switches to the Dreamy engine', p.evaluate('window.__glowmix.engine') == 'dreamy' and p.evaluate('window.__glowmix.name') == pick_name and not p.is_visible('#info'))
-    p.wait_for_timeout(1200)
-    lit = canvas_lit(p); check('browser: dreamy look draws', lit > 0.5, f'avg={lit:.1f}')
+    check('browser: Show this look switches to it', p.evaluate('window.__glowmix.name') == pick_name and not p.is_visible('#info'))
     p.evaluate('document.activeElement.blur()'); p.keyboard.press('i'); p.wait_for_timeout(200)
     check('browser: I explains the current look', p.is_visible('#info') and p.inner_text('#info-title') == pick_name)
     p.keyboard.press('Escape'); p.wait_for_timeout(200)
@@ -135,7 +126,7 @@ def browser_mode(b, url):
     p2.close()
     p.keyboard.press('Escape')
     p.evaluate("window.__glowmix.show('clear:bloom', 0)"); p.keyboard.press('i'); p.wait_for_timeout(200)
-    check('browser: clear explainer says what you see for what you hear', 'a ring flying out' in p.text_content('#info-body').lower() and 'How Glowmix listens' in p.text_content('#info-body details') and 'Bass Bloom' == p.inner_text('#info-title'))
+    check('browser: clear explainer says what you see for what you hear', 'a ring flying out' in p.text_content('#info-body').lower() and 'How Lumisong listens' in p.text_content('#info-body details') and 'Bass Bloom' == p.inner_text('#info-title'))
     p.keyboard.press('Escape')
     p.evaluate("window.__glowmix.show(%r, 0)" % first); p.wait_for_timeout(200)
     p.keyboard.press('ArrowRight'); p.wait_for_timeout(200)

@@ -30,7 +30,7 @@ import android.window.OnBackInvokedDispatcher
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 
-/** A full-screen WebView running the bundled Glowmix page, fed the phone's output audio and the playing song's title. */
+/** A full-screen WebView running the bundled Lumisong page, fed the phone's output audio and the playing song's title. */
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private val audio = OutputAudio()
@@ -147,14 +147,14 @@ class MainActivity : Activity() {
     private fun askMic() {
         if (getPreferences(MODE_PRIVATE).getBoolean("asked", false) && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
             // Declined for good: say how to fix it instead of asking into the void.
-            AlertDialog.Builder(this).setTitle("Glowmix can't hear the music")
-                .setMessage("Android calls the permission Glowmix needs \"Microphone\": it's what lets an app see the sound other apps are playing. Glowmix never records or saves anything.")
+            AlertDialog.Builder(this).setTitle("Lumisong can't hear the music")
+                .setMessage("Android calls the permission Lumisong needs \"Microphone\": it's what lets an app see the sound other apps are playing. Lumisong never records or saves anything.")
                 .setPositiveButton("Open settings") { _, _ -> startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
                 .setNegativeButton("Not now", null).show()
             return
         }
-        AlertDialog.Builder(this).setTitle("Let Glowmix hear the music")
-            .setMessage("To react to Spotify (or anything playing), Android needs the \"Microphone\" permission. Glowmix reads the sound your phone is playing, even over Bluetooth, and never records or saves anything.")
+        AlertDialog.Builder(this).setTitle("Let Lumisong hear the music")
+            .setMessage("To react to Spotify (or anything playing), Android needs the \"Microphone\" permission. Lumisong reads the sound your phone is playing, even over Bluetooth, and never records or saves anything.")
             .setPositiveButton("Continue") { _, _ ->
                 getPreferences(MODE_PRIVATE).edit().putBoolean("asked", true).apply()
                 requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
@@ -188,13 +188,13 @@ class MainActivity : Activity() {
             else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
             try { startActivity(i) } catch (_: Exception) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         }
-        /** Glowmix's App info page, where Android 13+ hides "Allow restricted settings" (⋮ menu) for sideloaded apps. */
+        /** Lumisong's App info page, where Android 13+ hides "Allow restricted settings" (⋮ menu) for sideloaded apps. */
         @JavascriptInterface fun openAppInfo() = main.post {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
         }
         @JavascriptInterface fun share(url: String) = main.post {
-            val text = "Glowmix, a music visualizer: $url\nAndroid app: $APK_PAGE"
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share Glowmix"))
+            val text = "Lumisong, a music visualizer: $url\nAndroid app: $APK_PAGE"
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share Lumisong"))
         }
         @JavascriptInterface fun version(): String = packageManager.getPackageInfo(packageName, 0).versionName ?: ""
     }

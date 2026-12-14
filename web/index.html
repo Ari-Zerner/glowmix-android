@@ -5,30 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="A music visualizer where you can see the music: bars, waves and beats, plus hundreds of dreamy Milkdrop looks.">
-<meta property="og:title" content="Glowmix">
-<meta property="og:description" content="A music visualizer where you can see the music: bars, waves and beats, plus hundreds of dreamy Milkdrop looks.">
-<title>Glowmix</title>
+<meta name="description" content="A music visualizer where you can see the music: colour for pitch, size for loudness, a flash on every beat.">
+<meta property="og:title" content="Lumisong">
+<meta property="og:description" content="A music visualizer where you can see the music: colour for pitch, size for loudness, a flash on every beat.">
+<title>Lumisong</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="style.css">
-<script>window.GLOWMIX_SHARE_URL = 'https://app.arizerner.com/glowmix/';</script>
+<script>window.GLOWMIX_SHARE_URL = 'https://app.arizerner.com/lumisong/';</script>
 </head>
 <body>
-<canvas id="c"></canvas>
 <canvas id="c2"></canvas>
 
 <!-- Start screen (browser only: needs a click to get audio) -->
 <div id="start" class="screen" hidden>
   <div class="card">
     <img src="icon.svg" alt="" class="logo">
-    <h1>Glowmix</h1>
+    <h1>Lumisong</h1>
     <p class="lede">A music visualizer that dances to whatever you're playing.</p>
     <button id="src-tab" class="big">🎵 Listen to a tab or your computer</button>
     <p class="hint" id="tab-hint">Pick the tab playing music (e.g. open.spotify.com) and keep <b>Share audio</b> switched on.</p>
     <button id="src-mic" class="big alt">🎤 Use the microphone</button>
     <p class="hint">For music playing anywhere else: a speaker, another device, the Spotify app.</p>
-    <a id="get-apk" class="big apk" href="glowmix.apk" hidden>📱 Get the Android app</a>
+    <a id="get-apk" class="big apk" href="lumisong.apk" hidden>📱 Get the Android app</a>
     <p class="hint" id="apk-hint" hidden>The app hears whatever your phone plays (Spotify too, even on Bluetooth). Android will ask you to allow installing it.</p>
     <button id="src-demo" class="link">Just show me (with a demo beat)</button>
     <p class="err" id="start-err" hidden></p>
@@ -67,7 +66,7 @@
       </div>
     </div>
     <button id="np-allow" class="np-allow" hidden>♪ Show the song and control it here</button>
-    <a id="get-app-pill" class="np-allow" href="glowmix.apk" hidden>📱 Get the app: it hears Spotify and anything your phone plays</a>
+    <a id="get-app-pill" class="np-allow" href="lumisong.apk" hidden>📱 Get the app: it hears Spotify and anything your phone plays</a>
     <button id="b-prev" title="Last look (←)"><i>◀</i><b>Back</b></button>
     <button id="b-fav" title="Love this look (F)"><i>♡</i><b>Love it</b></button>
     <button id="b-cycle" title="Hold this look or keep changing (C)"><i>⏸</i><b>Hold</b></button>
@@ -89,10 +88,10 @@
 <!-- How a look works -->
 <div id="allow" class="sheet" hidden role="dialog" aria-label="Show the song">
   <div class="sheet-head"><h2>Show the song and control it</h2><button class="x" data-close aria-label="Close">✕</button></div>
-  <p class="hint">Glowmix reads the song's name and art from your music app's notification. Android guards that for apps from outside the Play Store, so the first time takes two steps:</p>
+  <p class="hint">Lumisong reads the song's name and art from your music app's notification. Android guards that for apps from outside the Play Store, so the first time takes two steps:</p>
   <ol class="steps">
     <li><button id="al-info" class="small">Open app info</button> then tap <b>⋮</b> (top right) → <b>Allow restricted settings</b>. If there's no such item, skip this.</li>
-    <li><button id="al-on" class="small">Turn it on</button> then switch on Glowmix.</li>
+    <li><button id="al-on" class="small">Turn it on</button> then switch on Lumisong.</li>
   </ol>
 </div>
 <div id="editor" class="sheet half" hidden role="dialog" aria-label="Make a look">
@@ -129,7 +128,6 @@
   <div class="field"><div class="label">Hold the picture back to match a slow speaker</div><div class="chips" id="s-delay"></div></div>
 
   <h3>Picture</h3>
-  <div class="field"><div class="label">Bonus pack: MilkDrop classics, community-made looks from the Winamp era (dreamier, less tied to the music)</div><div class="chips" id="s-bonus"></div></div>
   <div class="field"><div class="label">Colours</div><div class="chips" id="s-palette"></div></div>
   <div class="field"><div class="label">Detail</div><div class="chips" id="s-quality"></div></div>
   <label class="field check"><span class="label">Show each look's name when it changes</span><input id="s-captions" type="checkbox"></label>
@@ -140,17 +138,13 @@
   <div class="field"><div class="label"><span id="fav-count">0</span> loved · <span id="hidden-count">0</span> hidden</div>
     <span><button id="b-hide" class="small">🚫 Never show this one again</button> <button id="s-unhide" class="small">Bring back hidden</button></span></div>
 
-  <div class="field" id="apk-row" hidden><div class="label">Hear Spotify and anything else your phone plays</div><a href="glowmix.apk" class="small btnlike">📱 Get the Android app</a></div>
-  <div class="field" id="install-row" hidden><div class="label">Open Glowmix like an app, full screen, even offline</div><button id="s-install" class="small">Install</button></div>
+  <div class="field" id="apk-row" hidden><div class="label">Hear Spotify and anything else your phone plays</div><a href="lumisong.apk" class="small btnlike">📱 Get the Android app</a></div>
+  <div class="field" id="install-row" hidden><div class="label">Open Lumisong like an app, full screen, even offline</div><button id="s-install" class="small">Install</button></div>
 
   <p class="hint keys desktop-only">Keys: ← → change look · L all looks · I how it works · F love · X never again · C hold · Enter full screen · S settings · H hide buttons</p>
-  <p class="hint foot"><a href="#" id="share-link">Share Glowmix with a friend</a> · the bonus MilkDrop classics are presets by the MilkDrop community, run by <a href="https://github.com/jberg/butterchurn" target="_blank" rel="noopener">Butterchurn</a></p>
+  <p class="hint foot"><a href="#" id="share-link">Share Lumisong with a friend</a></p>
 </div>
 
-<script src="vendor/butterchurn.min.js"></script>
-<script src="vendor/butterchurnPresets.min.js"></script>
-<script src="vendor/butterchurnPresetsExtra.min.js"></script>
-<script src="vendor/butterchurnPresetsExtra2.min.js" defer></script>
 <script src="sound.js"></script>
 <script src="clear.js"></script>
 <script src="explain.js"></script>

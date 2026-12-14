@@ -102,8 +102,7 @@ input[type=range] { accent-color: #ff3cac; }
 }
 
 /* ---------- round 4: two engines, picker, how-it-works, now playing ---------- */
-#c, #c2 { transition: opacity .8s; }
-canvas.off { opacity: 0; pointer-events: none; }
+
 .look-btn { display: inline-flex; align-items: baseline; gap: 6px; border: 0; background: none; padding: 2px 0; pointer-events: auto; text-align: left; }
 .look-btn .chev { font-size: 13px; opacity: .8; text-shadow: 0 1px 4px #000; }
 .np { display: flex; align-items: center; gap: 10px; pointer-events: auto; width: min(520px, 100%); margin: 0 auto 10px; padding: 6px 6px 6px 6px;

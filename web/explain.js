@@ -1,6 +1,4 @@
-// "How it works" pages: the technical story of each look. Clear looks get a hand-written explanation plus their
-// shader; Dreamy (MilkDrop) looks get a primer, their key settings, and their real equations with the lines the
-// music drives picked out.
+// "How it works" pages: for each look, what you hear and what you see, then how Lumisong listens and the shader.
 'use strict';
 (function () {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -152,104 +150,15 @@ look has one colour.</li>
 
   function clear(look) {
     // Looks people made: their own "hear → see" tags become the table.
-    const own = () => [look.by ? 'Made by ' + look.by + '.' : 'A look made in Glowmix\'s editor.',
+    const own = () => [look.by ? 'Made by ' + look.by + '.' : 'A look made in Lumisong\'s editor.',
       (look.tags || []).filter((t) => t.includes('→')).map((t) => { const [h, v] = t.replace(/^\S+\s/u, '').split('→'); return [v.trim(), h.trim()]; })];
     const [intro, raw] = CLEAR[look.id] || own();
     const w = window.GlowClear.words(look.id), fill = (t) => t.replace('{low}', w[0]).replace('{high}', w[2]);
     const rows = raw.map(([see, hear]) => [fill(see), fill(hear)]);
     return `<p class="lede2">${esc(intro)}</p>${table(rows)}
 <p class="hint">Colour means pitch here: ${esc(w[0])} low, ${esc(w[1])} middle, ${esc(w[2])} high.</p>
-${details('Under the hood', `<h3>How Glowmix listens</h3>${LISTEN}<h3>The shader (GLSL)</h3>${code(look.frag)}`)}`;
+${details('Under the hood', `<h3>How Lumisong listens</h3>${LISTEN}<h3>The shader (GLSL)</h3>${code(look.frag)}`)}`;
   }
 
-  // ---------- MilkDrop ----------
-  const PRIMER = `
-<p>The bonus MilkDrop classics are presets made by the MilkDrop community. MilkDrop (Ryan Geiss, 2001, for Winamp) became the most loved visualizer of
-its era because anyone could write presets; these are the community's, run in WebGL by Butterchurn.</p>
-<ul>
-<li><b>Feedback.</b> Every frame starts from the last frame. It is warped (zoomed, rotated, pushed), dimmed by
-<code>decay</code>, then new things are drawn on top. Small motions repeated 60 times a second make the trails and
-tunnels.</li>
-<li><b>Per-frame equations</b> run once a frame and set the motion: <code>zoom</code>, <code>rot</code> (spin),
-<code>warp</code> (wobble), <code>dx/dy</code> (drift), <code>cx/cy</code> (centre), colours of the wave and borders.
-This is where most presets read the music: <code>bass</code>, <code>mid</code>, <code>treb</code> are the current
-levels (1 = average), and <code>bass_att</code> etc. are smoothed versions.</li>
-<li><b>Per-vertex equations</b> run for each point of a mesh across the screen, so the warp can differ by place
-(<code>x</code>, <code>y</code>, <code>rad</code>, <code>ang</code> are the point's position).</li>
-<li><b>Shapes and waves</b> are extra drawn objects with their own equations.</li>
-<li><b>Warp and composite shaders</b> (later presets) are GPU programs that sample the old frame and finish the image.</li>
-<li><b>q1…q32</b> are variables passed from the per-frame equations to everything else.</li>
-</ul>`;
-  const BAND_RE = /\b(bass|mid|treb)(_att)?\b/;
-  const tidy = (s) => s.replace(/\ba\./g, '').replace(/\bMath\./g, '').replace(/\s+/g, ' ').trim();
-  function stmts(c) { return (c || '').split(';').map((s) => s.trim()).filter(Boolean); }
-  // Which statements does the music reach (directly or through variables it set)?
-  function musical(sources) {
-    const all = sources.flatMap(([where, c]) => stmts(c).map((s) => ({ where, s: tidy(s) })));
-    const tainted = new Set();
-    for (let pass = 0; pass < 4; pass++) for (const st of all) {
-      const m = st.s.match(/^([A-Za-z_]\w*)\s*=(?!=)([\s\S]*)$/); if (!m) continue;
-      const hit = BAND_RE.test(m[2]) || [...m[2].matchAll(/\b[A-Za-z_]\w*\b/g)].some((v) => tainted.has(v[0]));
-      if (hit) { tainted.add(m[1]); st.music = true; }
-    }
-    return all;
-  }
-  const BASE = [['decay', 'trail length (1 = forever)'], ['zoom', 'zoom per frame (>1 = in)'], ['rot', 'spin per frame'],
-    ['warp', 'wobble amount'], ['wave_mode', 'waveform style (0–7)'], ['echo_zoom', 'echo image zoom'], ['gammaadj', 'brightness boost']];
-
-  function dreamy(name, p, look) {
-    const [author, title] = name.includes(' - ') ? [name.slice(0, name.indexOf(' - ')), name.slice(name.indexOf(' - ') + 3)] : ['', name];
-    const srcs = [['per frame', p.frame_eqs_str], ['per vertex', p.pixel_eqs_str]];
-    (p.shapes || []).forEach((s, i) => { if (s && s.baseVals && s.baseVals.enabled) srcs.push([`shape ${i + 1}`, s.frame_eqs_str]); });
-    (p.waves || []).forEach((w, i) => { if (w && w.baseVals && w.baseVals.enabled) { srcs.push([`wave ${i + 1}`, w.frame_eqs_str]); srcs.push([`wave ${i + 1} points`, w.point_eqs_str]); } });
-    const all = musical(srcs);
-    const mus = all.filter((s) => s.music);
-    const shaderMusic = ['warp', 'comp'].filter((k) => typeof p[k] === 'string' && BAND_RE.test(p[k]));
-    const bv = p.baseVals || {};
-    let h = '';
-    // What you see <- what you hear, from the (band, effect) pairs tools/looks/analyze.js traced through the equations.
-    const SEE = { zoom: 'The picture zooming in or out', spin: 'The picture turning', wobble: 'The picture wobbling',
-      drift: 'The picture sliding sideways or up and down', sway: 'The centre of the motion moving', stretch: 'The picture stretching',
-      trails: 'Trails getting longer or shorter', echo: 'The mirrored echo image changing', colour: 'Colours changing',
-      waveform: 'The drawn sound wave changing', border: 'The frame round the edge pulsing', shapes: 'The drawn shapes moving or growing',
-      ribbons: 'The ribbons and lines moving', glow: 'The whole image brightening or shifting', grid: 'The grid of dots changing' };
-    const HEAR = { bass: 'bass: kick drum, bass line', mid: 'the middle: voices, guitars, synths', treb: 'highs: cymbals, hi-hats',
-      beat: 'the beat (bass, middle and highs together)' };
-    const rows = [];
-    for (const [band, eff] of (look && look.r) || []) {
-      if (band === 'sound') rows.push(['The line or shape that wriggles', 'the sound wave itself']);
-      else if (band !== 'none' && SEE[eff]) rows.push([SEE[eff], HEAR[band] || band]);
-    }
-    const own = [];
-    if (+bv.zoom > 1.005) own.push('slowly zooms in'); else if (+bv.zoom < 0.995) own.push('slowly zooms out');
-    if (Math.abs(+bv.rot || 0) > 0.005) own.push('turns');
-    if (+bv.warp > 0.5) own.push('wobbles');
-    if (+bv.decay >= 0.98) own.push('leaves long trails');
-    const still = look && (look.r || []).some(([b]) => b === 'none');
-    if (still) h += `<p class="lede2">This one barely listens: it moves on its own clock${own.length ? ` (it ${own.join(', ')})` : ''}, so the music
-changes little of what you see. Good for calm moments.</p>`;
-    else if (rows.length) h += `<p class="lede2">How it follows the music:</p>` + table(rows) +
-      (own.length ? `<p class="hint">Between hits it ${own.join(', ')} on its own.</p>` : '');
-    if (mus.length && still) h += '<p class="hint">A few of its equations read the music, but they barely change what you see.</p>';
-    h += `<p class="hint">Originally <b>${esc(title.trim())}</b>${author ? ` by <b>${esc(author.replace(/^[_$\s]+/, '').trim())}</b>` : ''}, a MilkDrop preset;
-the name above is Glowmix's.</p>`;
-    let under = '<h3>The lines that read the music</h3>';
-    if (mus.length) under += `<pre class="code">${mus.slice(0, 40).map((s) => `<span class="where">${esc(s.where)}</span>  ${esc(s.s)}`).join('\n')}${mus.length > 40 ? `\n… ${mus.length - 40} more` : ''}</pre>`;
-    else under += '<p>None read the music levels directly.</p>';
-    if (shaderMusic.length) under += `<p>Its ${shaderMusic.join(' and ')} shader also reads the levels.</p>`;
-    under += '<h3>Key settings</h3><table class="kv">' + BASE.filter(([k]) => k in bv).map(([k, d]) =>
-      `<tr><td><code>${k}</code></td><td>${esc(+(+bv[k]).toFixed(3))}</td><td>${esc(d)}</td></tr>`).join('') + '</table>';
-    const extras = [];
-    const ns = (p.shapes || []).filter((s) => s && s.baseVals && s.baseVals.enabled).length, nw = (p.waves || []).filter((w) => w && w.baseVals && w.baseVals.enabled).length;
-    if (ns) extras.push(`${ns} custom shape${ns > 1 ? 's' : ''}`); if (nw) extras.push(`${nw} custom wave${nw > 1 ? 's' : ''}`);
-    if (p.warp) extras.push('a warp shader'); if (p.comp) extras.push('a composite shader');
-    if (extras.length) under += `<p>Uses ${extras.join(', ')}.</p>`;
-    under += '<h3>How MilkDrop works</h3>' + PRIMER;
-    const codeAll = srcs.filter(([, c]) => c && c.trim()).map(([w, c]) => `// ${w}\n${stmts(c).map(tidy).join(';\n')};`).join('\n\n');
-    if (codeAll) under += '<h3>All the equations</h3>' + code(codeAll);
-    if (p.warp) under += '<h3>Warp shader</h3>' + code(p.warp);
-    if (p.comp) under += '<h3>Composite shader</h3>' + code(p.comp);
-    return h + details('Under the hood', under);
-  }
-  window.GlowExplain = { clear, dreamy, LISTEN };
+  window.GlowExplain = { clear, LISTEN };
 })();

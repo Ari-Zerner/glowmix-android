@@ -1,7 +1,7 @@
 HOW TO WRITE A GLOWMIX LOOK
 ===========================
 
-Glowmix (https://app.arizerner.com/glowmix/) is a music visualizer. A "look" is one WebGL2 fragment
+Lumisong (https://app.arizerner.com/lumisong/) is a music visualizer. A "look" is one WebGL2 fragment
 shader (GLSL ES 3.00) that runs every frame, plus a name, a palette and a few short lines saying how
 the picture follows the music. This page is written so an AI assistant can write or remix looks.
 
@@ -22,7 +22,7 @@ Return ONE JSON object, nothing else:
 }
 - tags: 2-3 lines, each "<emoji> <what you hear> → <what you see>". Use "{colour}" as a whole tag to
   get the standard colour line.
-- frag: the shader body only. Glowmix adds the header below in front of it. Write helper functions
+- frag: the shader body only. Lumisong adds the header below in front of it. Write helper functions
   above main() if you need them. Set the output colour with:  o = vec4(rgb, 1.);
 
 WHAT YOU GET (already declared; do not redeclare)
@@ -64,4 +64,4 @@ EXAMPLE (Bass Bloom)
   "frag": "void main() {\n  vec2 p = centred(); float r = length(p);\n  float R = .04 + .08 * uBass + .2 * uBassHit;\n  vec3 col = pal(uPitch) * smoothstep(R, R * .4, r) * (.6 + uBass);\n  col += pal(.9) * step(.996, hash(floor(vUv * uRes / 3.) + uFrame)) * uTreb;\n  vec3 trail = prev(uncentre(p * (.97 - .02 * uBeat))) * .93;\n  o = vec4(max(col, trail), 1.);\n}"
 }
 
-To use a look: in Glowmix, open Looks → "+ Make your own", tap "Paste", and paste the JSON.
+To use a look: in Lumisong, open Looks → "+ Make your own", tap "Paste", and paste the JSON.

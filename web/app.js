@@ -1,6 +1,4 @@
-// Glowmix: two kinds of looks fed by one sound analysis.
-//   Clear looks (clear.js): our own WebGL visuals with a direct link to the music (bars, scope, bass bloom…).
-//   Dreamy looks: MilkDrop presets run by Butterchurn.
+// Lumisong: WebGL looks (clear.js) fed by one sound analysis (sound.js).
 // Sound comes from the Android app's output-mix capture (window.GlowAudio) or, in a browser, a shared tab or the
 // microphone; or a built-in demo beat.
 'use strict';
@@ -8,8 +6,7 @@
 const $ = (id) => document.getElementById(id);
 const ANDROID = typeof window.GlowAudio !== 'undefined';
 const FFT = 1024;
-const BLEND = 2.7;            // seconds of crossfade between Dreamy looks
-const ENGINE_FADE = 800;      // ms of crossfade between the two engines
+const BLEND = 1;              // fade into the next look (CL.show does the fade)
 const UI_HIDE_MS = 3500;
 const S = window.GlowSound, CL = window.GlowClear;
 
@@ -19,8 +16,7 @@ const store = {
 };
 const settings = {
   interval: store.get('interval', 20),
-  pack: ['fav', 'plain', 'fancy'].includes(store.get('pack2', 'clear')) ? store.get('pack2', 'clear') : 'clear',   // 'clear' = all of Glowmix's own looks
-  bonus: store.get('bonus', 'off'),   // MilkDrop classics, opt-in (Ari, #visualizer 6999): off | menu | rotation
+  pack: ['fav', 'plain', 'fancy'].includes(store.get('pack2', 'clear')) ? store.get('pack2', 'clear') : 'clear',   // 'clear' = all of Lumisong's own looks
   quality: store.get('quality', 'auto'),
   palette: store.get('palette', 'look'),
   gain: store.get('gain', 1),
@@ -36,85 +32,40 @@ let hidden = new Set(store.get('hidden', []));
 function log(...a) { console.log('[glowmix]', ...a); }
 
 // ---------- looks ----------
-// A look id is "clear:<id>" for our own looks, or a MilkDrop preset's name.
+// A look id is "clear:<id>" (kept from when there were two engines, so saved favourites still match).
 const isClear = (id) => typeof id === 'string' && id.startsWith('clear:');
 let clearIds = [];
 // Built-in looks, then the ones you made. (Stereo Scope is left out on phones, which capture in mono.)
 const refreshClearIds = () => { clearIds = CL.LOOKS.filter((l) => !(l.stereo && ANDROID) && l.id !== 'draft').map((l) => 'clear:' + l.id); };
 refreshClearIds();
-const lib = (g) => { const m = window[g]; if (!m) return {}; const c = m.default || m; return c.getPresets ? c.getPresets() : {}; };
-let allPresets = {};
-let bestNames = [];
-function loadPresetLibs() {
-  const base = lib('butterchurnPresets'), extra = lib('butterchurnPresetsExtra'), extra2 = lib('butterchurnPresetsExtra2');
-  allPresets = Object.assign({}, extra2, extra, base);
-  bestNames = Object.keys(Object.assign({}, base, extra));
-}
-// The Dreamy pack: the community favourites minus the ones that barely listen to the music (Ari's goal: the picture
-// should intuitively match the sound). Those stay under Everything.
-const listens = (id) => !(looks[id] && looks[id].r && looks[id].r.some(([b]) => b === 'none'));
-const dreamy = () => bestNames.filter(listens);
-const exists = (id) => isClear(id) ? clearIds.includes(id) : !!allPresets[id];
-const bonusOn = () => settings.bonus !== 'off';
+const exists = (id) => clearIds.includes(id);
 function packIds(pack) {
-  if (pack === 'clear') return clearIds.concat(settings.bonus === 'rotation' ? dreamy() : []);
-  if (pack === 'milk') return bonusOn() ? dreamy() : [];
-  if (pack === 'fav') return [...favs].filter(exists).filter((id) => isClear(id) || bonusOn());
+  if (pack === 'fav') return [...favs].filter(exists);
   if (pack === 'plain') return clearIds.filter((id) => group(id) === 0);
   if (pack === 'fancy') return clearIds.filter((id) => group(id) === 1);
   if (pack === 'mine') return clearIds.filter((id) => group(id) === 2);
   return clearIds.slice();
 }
-// What you can reach at all: the built-in looks, plus the bonus pack when it's switched on.
-const reachable = () => clearIds.concat(bonusOn() ? dreamy() : []);
+const reachable = () => clearIds.slice();
 // One order everywhere: the Looks menu, swiping, Next/Back and automatic changes (Ari, #visualizer 6984).
-// Clear looks in their own order, then the rest by name.
-// Classic (plain) looks first, then Scenes (fancy), then the ones you made, then the bonus pack by name.
-const group = (id) => !isClear(id) ? 3 : CL.look(id.slice(6)) && CL.look(id.slice(6)).mine ? 2 : CL.fancy(id.slice(6)) ? 1 : 0;
+// Classic (plain) looks first, then Scenes (fancy), then the ones you made.
+const group = (id) => CL.look(id.slice(6)) && CL.look(id.slice(6)).mine ? 2 : CL.fancy(id.slice(6)) ? 1 : 0;
 function ordered(ids) {
-  return ids.slice().sort((a, b) => (group(a) - group(b)) ||
-    (isClear(a) ? clearIds.indexOf(a) - clearIds.indexOf(b) : lookName(a).localeCompare(lookName(b))));
+  return ids.slice().sort((a, b) => (group(a) - group(b)) || clearIds.indexOf(a) - clearIds.indexOf(b));
 }
 function pool() {
   let ids = ordered(packIds(settings.pack)).filter((n) => !hidden.has(n));
-  if (!ids.length) ids = clearIds.concat(Object.keys(allPresets)).filter((n) => !hidden.has(n));
   if (!ids.length) ids = clearIds.slice();
   return ids;
 }
-// Shuffle bag: every look in the pool once before any repeats; history for Back.
-let bag = [], history = [], histPos = -1, current = null;
-function nextFromBag() {
-  const p = pool();
-  bag = bag.filter((n) => p.includes(n));
-  if (!bag.length) {
-    bag = p.slice();
-    for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
-    if (bag.length > 1 && bag[bag.length - 1] === current) bag.unshift(bag.pop());
-  }
-  return bag.pop();
-}
+let history = [], histPos = -1, current = null;
 
 // ---------- names ----------
-// looks.json gives each preset a plain name, what in the music moves it, and its thumbnail (tools/looks/).
-let looks = {};
-fetch('looks.json').then((r) => r.ok ? r.json() : {}).then((j) => { looks = j || {}; bag = []; renderChips(); if (current) describe(current, false); if (!$('picker').hidden) renderPicker(); }).catch(() => {});
-const BAND = { beat: ['💥', 'beat'], bass: ['🥁', 'bass'], mid: ['🎹', 'mids'], treb: ['✨', 'highs'] };
-const EFFECT = { zoom: 'zooms', spin: 'spins', shapes: 'shapes', ribbons: 'ribbons', glow: 'glow', colour: 'colours', drift: 'drifts',
-  sway: 'sways', stretch: 'stretches', waveform: 'wave', border: 'frame', trails: 'trails', echo: 'echo', grid: 'grid', wobble: 'wobbles' };
 function lookName(id) {
-  if (isClear(id)) { const l = CL.look(id.slice(6)); return l ? l.name : id; }
-  return (looks[id] && looks[id].n) || id.replace(/^[_$\s]+/, '').replace(/^.*? - /, '');
+  const l = CL.look(id.slice(6)); return l ? l.name : id;
 }
 function reactTags(id) {
-  if (isClear(id)) { const l = CL.look(id.slice(6)); return l ? l.tags.map((t) => t === '{colour}' ? CL.colourTag(l.id) : t) : []; }
-  const byBand = new Map();   // one tag per band: "💥 beat → shapes, ribbons"
-  for (const [band, eff] of (looks[id] && looks[id].r) || []) byBand.set(band, [...(byBand.get(band) || []), EFFECT[eff] || eff]);
-  return [...byBand].map(([band, effs]) => {
-    if (band === 'sound') return '〰 draws the sound';
-    if (band === 'none') return '🌊 moves by itself';
-    const [icon, word] = BAND[band] || ['🎵', band];
-    return `${icon} ${word} → ${effs.join(', ')}`;
-  });
+  const l = CL.look(id.slice(6)); return l ? l.tags.map((t) => t === '{colour}' ? CL.colourTag(l.id) : t) : [];
 }
 let captionTimer = 0;
 function caption(build, ms = 3200) {
@@ -125,7 +76,6 @@ function caption(build, ms = 3200) {
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 function describe(id, announce) {
   $('preset-name').textContent = lookName(id);
-  $('preset-name').title = isClear(id) ? '' : id;
   const tags = reactTags(id);
   $('reacts').innerHTML = ''; for (const t of tags) $('reacts').appendChild(el('span', t));
   if (announce && settings.captions && $('ui').hidden && started)
@@ -133,10 +83,9 @@ function describe(id, announce) {
   window.__glowmix.name = lookName(id); window.__glowmix.tags = tags;
 }
 
-// ---------- engines ----------
-const canvas = $('c'), canvas2 = $('c2');
-let audioCtx = null, viz = null, lastSwitch = 0, started = false;
-let engine = null, engineSwitchT = -1e9;   // 'clear' | 'dreamy'
+// ---------- drawing ----------
+const canvas = $('c2');
+let audioCtx = null, ready = false, lastSwitch = 0, started = false;
 // Automatic detail: start sharp, step down while the frame rate is poor, back up when there's room.
 let autoRatio = Math.min(window.devicePixelRatio || 1, 1.5);
 const qualityRatio = () => settings.quality === 'auto' ? autoRatio : ({ low: 0.6, mid: 1, high: Math.min(window.devicePixelRatio || 1, 2) })[settings.quality] || 1;
@@ -153,33 +102,18 @@ function adaptQuality(t) {
 
 function size() {
   const w = window.innerWidth, h = window.innerHeight, r = qualityRatio();
-  for (const c of [canvas, canvas2]) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
-  if (viz) viz.setRendererSize(canvas.width, canvas.height, { pixelRatio: 1, textureRatio: 1 });
+  canvas.width = Math.round(w * r); canvas.height = Math.round(h * r);
 }
 function createViz() {
   audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-  const bc = window.butterchurn.default || window.butterchurn;
   size();
-  viz = bc.createVisualizer(audioCtx, canvas, { width: canvas.width, height: canvas.height, pixelRatio: 1, textureRatio: 1 });
-  CL.init(canvas2);
-}
-function setEngine(e) {
-  if (engine === e) return false;
-  engine = e; engineSwitchT = performance.now();
-  canvas.classList.toggle('off', e !== 'dreamy'); canvas2.classList.toggle('off', e !== 'clear');
-  return true;
+  ready = CL.init(canvas) !== false;
 }
 
 function show(id, blend = BLEND, record = true) {
-  if (!viz || !exists(id)) return;
+  if (!ready || !exists(id)) return;
   const t = performance.now();
-  if (isClear(id)) {
-    const changed = setEngine('clear');
-    CL.show(id.slice(6), t, !changed && blend > 0);
-  } else {
-    const changed = setEngine('dreamy');
-    viz.loadPreset(allPresets[id], changed ? 0 : blend);
-  }
+  CL.show(id.slice(6), t, blend > 0);
   current = id; lastSwitch = t; beatsSince = 0;
   (window.__glowmix.log = window.__glowmix.log || []).push((record ? 'show ' : 'hist ') + id.slice(0, 20));
   if (record) { history = history.slice(0, histPos + 1); history.push(id); if (history.length > 200) history.shift(); histPos = history.length - 1; }
@@ -198,10 +132,8 @@ function next() { step(1); }
 function prev() { step(-1); }
 
 // ---------- audio ----------
-// Every source ends up as one 8-bit waveform (128 = silence) per frame: GlowSound analyses it for the clear looks,
-// and Butterchurn gets the same samples (scaled by the Gentle/Wild slider).
-const raw = new Uint8Array(FFT), forViz = new Uint8Array(FFT);
-const levels = { timeByteArray: forViz, timeByteArrayL: forViz, timeByteArrayR: forViz };
+// Every source ends up as one 8-bit waveform (128 = silence) per frame, which GlowSound analyses for the looks.
+const raw = new Uint8Array(FFT);
 let quietSince = performance.now(), quietHintShown = false, demo = false;
 
 function readAndroid(out) {
@@ -279,7 +211,7 @@ async function useMic() {
 let frames = 0, beatsSince = 0;
 function frame(t) {
   requestAnimationFrame(frame);
-  if (!viz) return;
+  if (!ready) return;
   if (analyser) analyser.getByteTimeDomainData(raw);
   else if (demo) demoWave(t, raw);
   else if (ANDROID) readAndroid(raw);
@@ -302,13 +234,7 @@ function frame(t) {
     stereoPeak = pk > stereoPeak ? pk : stereoPeak * 0.995 + pk * 0.005;
     const k = 0.9 / stereoPeak; for (let i = 0; i < 256; i++) { S.waveL[i] *= k; S.waveR[i] *= k; }
   }
-  const g = settings.gain;
-  // Dreamy looks judge loudness against their own running average; exaggerating the hits makes them punch on the beat.
-  const punch = g * (0.75 + 0.5 * S.hit + 0.35 * S.bassHit);
-  for (let i = 0; i < FFT; i++) forViz[i] = Math.max(0, Math.min(255, 128 + (w[i] - 128) * punch));
-  const fading = t - engineSwitchT < ENGINE_FADE + 100;
-  if (engine === 'dreamy' || fading) viz.render({ audioLevels: levels });
-  if (engine === 'clear' || fading) CL.render(S, t);
+  CL.render(S, t);
   frames++; window.__glowmix.frames = frames; adaptQuality(t);
   if ((frames & 7) === 0) {
     let e = 0; for (let i = 0; i < FFT; i += 8) e += Math.abs(raw[i] - 128);
@@ -382,21 +308,17 @@ window.glowBack = function () {
 // ---------- look picker ----------
 let pickTab = null;
 const TABS = () => [['clear', `All (${clearIds.length})`], ['plain', `Classic (${packIds('plain').length})`], ['fancy', `Scenes (${packIds('fancy').length})`]]
-  .concat(packIds('mine').length ? [['mine', `Yours (${packIds('mine').length})`]] : []).concat([['fav', `♥ Loved (${packIds('fav').length})`]]).concat(bonusOn() ? [['milk', `Bonus: MilkDrop classics (${dreamy().length})`]] : []);
+  .concat(packIds('mine').length ? [['mine', `Yours (${packIds('mine').length})`]] : []).concat([['fav', `♥ Loved (${packIds('fav').length})`]]);
 function openPicker() {
-  if (!pickTab || (pickTab === 'milk' && !bonusOn())) pickTab = isClear(current) || !bonusOn() ? 'clear' : 'milk';
+  if (!pickTab) pickTab = 'clear';
   openSheet('picker'); renderPicker();
   const cur = $('pk-grid').querySelector('.on'); if (cur) cur.scrollIntoView({ block: 'center' });
 }
 function thumbStyle(id) {
-  if (isClear(id)) {
-    const L = CL.look(id.slice(6));
-    if (L && L.mine) { const c = (CL.PALETTES[L.pal] || CL.PALETTES.glow).c; return `background:linear-gradient(135deg,${c[0]},${c[1]} 55%,${c[2]})`; }
-    const built = CL.LOOKS.filter((l) => !l.mine), i = built.findIndex((l) => 'clear:' + l.id === id), n = built.length;
-    return `background-image:url(clear-thumbs.jpg);background-size:${n * 100}% 100%;background-position:${n > 1 ? i / (n - 1) * 100 : 0}% 0`; }
-  const t = looks[id] && looks[id].t; if (t == null) return '';
-  const cols = 20, rows = Math.ceil(Object.keys(allPresets).length / cols) || 19;
-  return `background-image:url(thumbs.jpg);background-size:${cols * 100}% ${rows * 100}%;background-position:${(t % cols) / (cols - 1) * 100}% ${Math.floor(t / cols) / (rows - 1) * 100}%`;
+  const L = CL.look(id.slice(6));
+  if (L && L.mine) { const c = (CL.PALETTES[L.pal] || CL.PALETTES.glow).c; return `background:linear-gradient(135deg,${c[0]},${c[1]} 55%,${c[2]})`; }
+  const built = CL.LOOKS.filter((l) => !l.mine), i = built.findIndex((l) => 'clear:' + l.id === id), n = built.length;
+  return `background-image:url(clear-thumbs.jpg);background-size:${n * 100}% 100%;background-position:${n > 1 ? i / (n - 1) * 100 : 0}% 0`;
 }
 function renderPicker() {
   const box = $('pk-tabs'); box.innerHTML = '';
@@ -407,7 +329,7 @@ function renderPicker() {
     box.appendChild(b);
   }
   let ids = q ? reachable() : pickTab === 'clear' ? clearIds.slice() : packIds(pickTab);
-  if (q) ids = ids.filter((id) => (lookName(id) + ' ' + reactTags(id).join(' ') + (isClear(id) ? ' clear' : ' ' + id)).toLowerCase().includes(q));
+  if (q) ids = ids.filter((id) => (lookName(id) + ' ' + reactTags(id).join(' ') + '').toLowerCase().includes(q));
   if (!q) ids = ordered(ids);
   const grid = $('pk-grid'); grid.innerHTML = '';
   if (!ids.length) grid.appendChild(el('p', pickTab === 'fav' && !q ? 'Nothing loved yet: tap ♡ Love it on looks you like.' : 'No looks match.', 'hint'));
@@ -440,8 +362,8 @@ function openInfo(id = current, from = null) {
   infoId = id;
   $('info-title').textContent = lookName(id);
   const body = $('info-body');
-  const L = isClear(id) ? CL.look(id.slice(6)) : null;
-  body.innerHTML = (L ? window.GlowExplain.clear(L) : window.GlowExplain.dreamy(id, allPresets[id] || {}, { tags: reactTags(id), r: (looks[id] && looks[id].r) || [] }));
+  const L = CL.look(id.slice(6));
+  body.innerHTML = L ? window.GlowExplain.clear(L) : '';
   const bar = el('div', null, 'info-actions');
   if (id !== current) { const b = el('button', '▶ Show this look', 'small'); b.onclick = () => { show(id); closeSheet(); }; bar.appendChild(b); }
   const f = el('button', favs.has(id) ? '♥ Loved' : '♡ Love it', 'small'); f.onclick = () => { toggleFav(id); f.textContent = favs.has(id) ? '♥ Loved' : '♡ Love it'; };
@@ -520,7 +442,7 @@ async function unpackLook(s) {
 async function shareLook(l) {
   const url = (window.GLOWMIX_SHARE_URL || location.href.split('#')[0]) + '#look=' + await packLook(l);
   if (ANDROID && window.GlowAudio.share) return window.GlowAudio.share(url);
-  if (navigator.share) { try { await navigator.share({ title: l.name + ' · a Glowmix look', url }); return; } catch {} }
+  if (navigator.share) { try { await navigator.share({ title: l.name + ' · a Lumisong look', url }); return; } catch {} }
   try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { toast(url, 8000); }
 }
 // Opening a shared link adds the look to yours and shows it.
@@ -556,7 +478,7 @@ function edTry() {
   const l = edLook(), err = CL.addLook(Object.assign({ id: 'draft', mine: true }, l));
   $('ed-status').className = 'hint' + (err ? ' err' : '');
   $('ed-status').textContent = err ? err.split('\n').slice(0, 4).join('\n') : '✓ Running: play some music and watch it above.';
-  if (!err && current !== 'clear:draft') { CL.show('draft', performance.now(), false); setEngine('clear'); current = 'clear:draft'; describe(current, false); }
+  if (!err && current !== 'clear:draft') { CL.show('draft', performance.now(), false); current = 'clear:draft'; describe(current, false); }
 }
 function openEditor(id, remix = false) {
   edPrevLook = current && current !== 'clear:draft' ? current : edPrevLook;
@@ -593,7 +515,7 @@ $('ed-delete').onclick = () => {
 };
 $('ed-ai').onclick = async () => {
   const spec = await fetch('make-a-look.txt').then((r) => r.text()).catch(() => '');
-  const prompt = `Please write a look for Glowmix, a music visualizer. Here's what I'd like: [describe it, e.g. "rain on a window, a drop on every beat"]\n\n` +
+  const prompt = `Please write a look for Lumisong, a music visualizer. Here's what I'd like: [describe it, e.g. "rain on a window, a drop on every beat"]\n\n` +
     `Here is my current look, which you can change or replace:\n${JSON.stringify({ name: edLook().name, palette: edLook().pal, tags: edLook().tags, frag: edLook().frag }, null, 1)}\n\n${spec}`;
   try { await navigator.clipboard.writeText(prompt); toast('Copied. Paste it into any AI chat, add what you want, then Paste its answer here', 6000); }
   catch { toast("Couldn't copy; the guide is at make-a-look.txt", 5000); }
@@ -631,7 +553,6 @@ window.glowNowPlaying = function (o) {
 };
 function announceTrack() {
   if (!settings.titles || !started || !np || !$('ui').hidden) return;
-  if (engine === 'dreamy') { try { viz.launchSongTitleAnim(np.title + (np.artist ? ' — ' + np.artist : '')); } catch {} return; }
   caption((c) => {
     c.classList.add('song');
     if (np.art) { const i = el('img'); i.src = np.art; i.alt = ''; c.appendChild(i); }
@@ -665,14 +586,14 @@ function refreshTitlesHint() {
     h.hidden = false; h.innerHTML = 'Song titles and play controls need notification access. <a href="#" id="grant-titles">Allow it</a>';
     $('grant-titles').onclick = (e) => { e.preventDefault(); window.GlowAudio.requestTrackAccess(); };
   } else if (!ANDROID && settings.titles) {
-    h.hidden = false; h.textContent = 'In a browser, Glowmix can\'t see song titles; the Android app shows them and adds play controls.';
+    h.hidden = false; h.textContent = 'In a browser, Lumisong can\'t see song titles; the Android app shows them and adds play controls.';
   } else h.hidden = true;
 }
 window.glowAccessChanged = () => { refreshTitlesHint(); refreshAllow(); };
 
 // Gestures: tap toggles controls, horizontal swipe changes look.
 let down = null;
-for (const c of [canvas, canvas2]) {
+for (const c of [canvas]) {
   c.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   c.addEventListener('pointerup', (e) => {
     if (!down) return;
@@ -732,9 +653,7 @@ const CHIPS = {
   's-interval': { key: 'interval', opts: () => INTERVALS,
     after: () => { lastSwitch = performance.now(); if (settings.interval) lastInterval = settings.interval; updateCycle(); } },
   's-pack': { key: 'pack', opts: () => [['clear', 'All looks'], ['plain', 'Classic only'], ['fancy', 'Scenes only'], ['fav', `Only ♥ loved ones (${packIds('fav').length})`]],
-    after: () => { bag = []; if (settings.pack === 'fav' && !favs.size) toast('Nothing loved yet: tap ♡ Love it on looks you like'); next(); } },
-  's-bonus': { key: 'bonus', opts: () => [['off', 'Off'], ['menu', 'In the Looks menu'], ['rotation', 'In the menu and the automatic changes']],
-    after: () => { pickTab = null; if (!bonusOn() && current && !isClear(current)) next(); } },
+    after: () => { if (settings.pack === 'fav' && !favs.size) toast('Nothing loved yet: tap ♡ Love it on looks you like'); next(); } },
   's-palette': { key: 'palette', opts: () => [['look', 'Each look its own']].concat(Object.entries(CL.PALETTES).map(([k, v]) => [k, v.name])),
     after: () => { CL.setPalette(settings.palette); renderChips(); if (current) describe(current, false); } },
   's-quality': { key: 'quality', opts: () => [['auto', 'Automatic'], ['low', 'Smooth · saves battery'], ['mid', 'Balanced'], ['high', 'Crisp']], after: size },
@@ -768,7 +687,7 @@ $('share-link').onclick = async (e) => {
   e.preventDefault();
   const url = window.GLOWMIX_SHARE_URL || location.href.split('#')[0];
   if (ANDROID && window.GlowAudio.share) return window.GlowAudio.share(url);
-  if (navigator.share) { try { await navigator.share({ title: 'Glowmix', url }); } catch {} }
+  if (navigator.share) { try { await navigator.share({ title: 'Lumisong', url }); } catch {} }
   else { try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { toast(url, 6000); } }
 };
 
@@ -818,15 +737,12 @@ $('src-tab').onclick = () => pick(useTab);
 $('src-mic').onclick = () => pick(useMic);
 $('src-demo').onclick = () => { disconnectStream(); demo = true; sourceName = 'a demo beat'; $('src-name').textContent = sourceName; begin(); };
 
-window.__glowmix = { get current() { return current; }, packLook, order: () => pool(), frames: 0, preset: null, energy: 0, beats: 0, track: '', next, prev, show, android: ANDROID, sound: S,
-  get engine() { return engine; } };
+window.__glowmix = { get current() { return current; }, packLook, order: () => pool(), frames: 0, preset: null, energy: 0, beats: 0, track: '', next, prev, show, android: ANDROID, sound: S };
 
 function init() {
-  if (!window.butterchurn) { document.body.innerHTML = '<p class="fatal">Glowmix failed to load. Please reload.</p>'; return; }
   const canGL = !!document.createElement('canvas').getContext('webgl2');
-  if (!canGL) { document.body.innerHTML = '<p class="fatal">Glowmix needs WebGL 2, which this browser doesn\'t offer. Try a recent Chrome, Edge, Firefox or Safari.</p>'; return; }
+  if (!canGL) { document.body.innerHTML = '<p class="fatal">Lumisong needs WebGL 2, which this browser doesn\'t offer. Try a recent Chrome, Edge, Firefox or Safari.</p>'; return; }
   if (/[?&]demo\b/.test(location.search)) demo = true;
-  loadPresetLibs();
   createViz();
   CL.setPalette(settings.palette);
   loadMine();
@@ -841,8 +757,6 @@ function init() {
   $('src-row').hidden = ANDROID; $('android-src').hidden = !ANDROID;
   document.querySelectorAll('.desktop-only').forEach((e) => (e.hidden = ANDROID || /Android|iPhone|iPad/i.test(navigator.userAgent)));
   window.addEventListener('resize', size);
-  // Extra2 loads deferred; fold it in once it arrives.
-  window.addEventListener('load', () => { const n = Object.keys(allPresets).length; loadPresetLibs(); renderChips(); log('presets', n, '->', Object.keys(allPresets).length); });
   requestAnimationFrame(frame);
   // Installable and usable offline (not inside the Android app, which has its own copy).
   if (!ANDROID && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

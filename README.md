@@ -1,8 +1,8 @@
-# Glowmix
+# Lumisong
 
-A Milkdrop-style music visualizer (Butterchurn + its preset packs, MIT) for Ari and friends.
+A music visualizer for Ari and friends: every look is its own WebGL shader (no third-party presets).
 
-- **Web:** https://app.arizerner.com/glowmix/ (Vercel project `glowmix`, https://glowmix.vercel.app). Listens to a shared tab
+- **Web:** https://app.arizerner.com/lumisong/ (Vercel project `glowmix`, https://glowmix.vercel.app). Listens to a shared tab
   (Spotify's web player) or system audio where Chrome allows it (Windows, ChromeOS), or the microphone.
 - **Android:** `com.arizerner.glowmix`, the same page in a WebView, fed the phone's mixed output through
   `android.media.audiofx.Visualizer` (session 0, needs RECORD_AUDIO). Spotify included, and Bluetooth output too: the mix is
@@ -14,7 +14,6 @@ A Milkdrop-style music visualizer (Butterchurn + its preset packs, MIT) for Ari 
 - `web/sound.js`: one analysis for every look (1,024-point FFT, 64 log bands 40 Hz-16 kHz, auto gain, spectral-flux beats).
 - `web/clear.js`: the Clear looks, each a WebGL2 fragment shader with feedback (previous frame in `uPrev`). Grammar: colour = pitch,
   size = loudness, rings/flashes = beats. Thumbnails: `tools/clear-thumbs/thumbs.py`.
-- Dreamy looks: MilkDrop presets through Butterchurn, fed the same waveform.
 - `web/explain.js`: the How it works pages. `../RESEARCH.md`: what else exists and what Spotify allows (Dec 2026).
 - Android: `Tracks.kt` follows the media session (title, art, play/pause/next/previous); `audioRoute()` spots Bluetooth for the
   picture delay.
