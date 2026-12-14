@@ -9,6 +9,7 @@ precision highp float;
 uniform sampler2D uPrev, uData;
 uniform vec2 uRes;
 uniform float uTime, uBass, uMid, uTreb, uLevel, uBeat, uPitch, uTravel, uFrame, uBassHit, uHit, uDance;
+uniform float uDir, uTrail, uOpt0, uOpt1;   // Adjust panel: direction, trails, and the look's own two options
 in vec2 vUv; out vec4 o;
 float asp() { return uRes.x / uRes.y; }
 float spec(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., .5 / 6.)).r; }
@@ -19,7 +20,7 @@ vec3 pal(float x) { x = clamp(x, 0., 1.);
   return x < .5 ? mix(uPalA, uPalB, x * 2.) : mix(uPalB, uPalC, x * 2. - 1.); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // The last frame, minus a hair: 8-bit feedback multiplied by a decay near 1 never reaches black (it rounds back up).
-vec3 prev(vec2 uv) { return max(texture(uPrev, uv).rgb - 1.6 / 255., 0.); }
+vec3 prev(vec2 uv) { return max(texture(uPrev, uv).rgb - 1.6 / 255., 0.) * uTrail; }
 vec3 kept(vec2 uv) { return texture(uPrev, uv).rgb; }   // for scrolling history, which must not fade per frame
 // Centred coordinates in units of the screen's shorter side, so round looks fit upright phones as well as wide screens.
 vec2 fitScale() { return uRes / min(uRes.x, uRes.y); }
@@ -27,10 +28,11 @@ vec2 centred() { return (vUv - .5) * fitScale(); }
 vec2 uncentre(vec2 p) { return p / fitScale() + .5; }
 // Long-side coordinates, for looks with a direction (a wave, a row of bars): x runs 0 to 1 along the screen's longer side
 // (left to right when wide, top to bottom when tall), y runs across it, centred, in units of the shorter side.
-bool tall() { return uRes.y > uRes.x; }
+// The Adjust panel's Direction can pin it: uDir 0 = follow the screen, 1 = left to right, 2 = top to bottom.
+bool tall() { return uDir > 1.5 || (uDir < .5 && uRes.y > uRes.x); }
 vec2 alongLong() { return tall() ? vec2(1. - vUv.y, vUv.x - .5) : vec2(vUv.x, vUv.y - .5); }
 vec2 longToUv(vec2 q) { return tall() ? vec2(q.y + .5, 1. - q.x) : vec2(q.x, q.y + .5); }
-float longRatio() { return max(uRes.x, uRes.y) / min(uRes.x, uRes.y); }
+float longRatio() { return tall() ? uRes.y / uRes.x : uRes.x / uRes.y; }
 `;
   const COLOUR = '{colour}';   // filled in with the look's palette words
   // Palettes: [low, middle, high] colours and the words for them. Colour always tracks pitch; the palette sets the mood.
@@ -54,14 +56,14 @@ float longRatio() { return max(uRes.x, uRes.y) / min(uRes.x, uRes.y); }
   const colourTag = (id) => { const w = words(id); return `🌈 colour = pitch (${w[0]} low, ${w[2]} high)`; };
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
   const LOOKS = [
-    { id: 'bars', name: 'Spectrum Bars', tags: ['🎚 a bar per pitch, low notes left', '📏 taller = louder', COLOUR], frag: `
+    { id: 'bars', name: 'Spectrum Bars', opts: [{ name: 'Bars', choices: [[24, '24'], [48, '48'], [96, '96']], def: 48 }, { name: 'Peak markers', choices: [[1, 'On'], [0, 'Off']], def: 1 }], tags: ['🎚 a bar per pitch, low notes left', '📏 taller = louder', COLOUR], frag: `
 void main() {
-  float n = 48., fx = vUv.x * n, f = fract(fx), bx = (floor(fx) + .5) / n;
+  float n = uOpt0, fx = vUv.x * n, f = fract(fx), bx = (floor(fx) + .5) / n;
   float h = spec(bx) * .85, pk = peak(bx) * .85, y = vUv.y;
   float gap = step(.14, f) * step(f, .86);
   vec3 c = pal(bx);
   vec3 col = c * step(y, h) * gap * (.45 + .7 * y / max(h, .01));
-  col += vec3(1.) * gap * smoothstep(.006, 0., abs(y - pk - .006)) * .9;
+  col += vec3(1.) * gap * smoothstep(.006, 0., abs(y - pk - .006)) * .9 * uOpt1;
   col += pal(uPitch) * uBeat * .07 * (1. - vUv.y);
   o = vec4(max(col, prev(vUv) * .5), 1.);
 }` },
@@ -294,7 +296,7 @@ void main() {
   vec3 col = tint * edge * (.7 + .5 * uBeat) + tint * .25 * smoothstep(.35, 1., f) * (1. - edge);
   o = vec4(max(col, prev(vUv) * .5), 1.);
 }` },
-    { id: 'spirits', name: 'Spirits', pal: 'glow', tags: ['💃 glowing figures dance on the beat', '🥁 bass → they bounce', '🎹 mids → arms rise', '✨ highs → they shimmer'], frag: `
+    { id: 'spirits', name: 'Spirits', pal: 'glow', opts: [{ name: 'Dancers', choices: [[0, 'Fit the screen'], [1, '1'], [2, '2'], [3, '3'], [5, '5']], def: 0 }], tags: ['💃 glowing figures dance on the beat', '🥁 bass → they bounce', '🎹 mids → arms rise', '✨ highs → they shimmer'], frag: `
 float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)); }
 vec2 limb(float a) { return vec2(sin(a), -cos(a)); }   // 0 = hanging down, pi = straight up
 // One figure: feet at y = 0, about 1 tall. ph is its place in the dance (one sway every two beats).
@@ -318,10 +320,10 @@ float dancer(vec2 q, float ph, float bounce, float arms) {
 }
 void main() {
   vec2 fs = fitScale(), p = centred();
-  float n = clamp(floor(fs.x * 2.), 2., 4.), gap = fs.x / n, H = min(.55, gap * 1.3);
+  float n = uOpt0 > .5 ? uOpt0 : clamp(floor(fs.x * 2.), 2., 4.), gap = fs.x / n, H = min(.55, gap * 1.3);
   float ground = -H * .55, beatAng = uDance * 1.5708;
   vec3 col = vec3(0);
-  for (float i = 0.; i < 5.; i++) {
+  for (float i = 0.; i < 6.; i++) {
     if (i >= n) break;
     vec2 q = (p - vec2((i - (n - 1.) * .5) * gap, ground)) / H;
     // Spirits, not stick figures: wavering edges, and legs that dissolve into mist.
@@ -410,6 +412,24 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
   function look(id) { return LOOKS.find((l) => l.id === id); }
+  // Adjust panel options. Every look gets Beats (how hard they hit); looks with trails get Trails; looks that run along a
+  // direction (alongLong) get Direction; a look may declare up to two of its own (opts → uOpt0, uOpt1).
+  const optVals = {};
+  function options(id) {
+    const l = look(id); if (!l) return [];
+    const list = [];
+    if (/alongLong\(/.test(l.frag)) list.push({ key: 'dir', name: 'Direction', choices: [[0, 'Follow the screen'], [1, 'Left to right'], [2, 'Top to bottom']], def: 0 });
+    (l.opts || []).slice(0, 2).forEach((o, i) => list.push(Object.assign({ key: 'opt' + i }, o)));
+    if (/prev\(/.test(l.frag)) list.push({ key: 'trail', name: 'Trails', choices: [[1, 'Normal'], [0.8, 'Short'], [0, 'None']], def: 1 });
+    list.push({ key: 'punch', name: 'Beats', choices: [[0.5, 'Gentle'], [1, 'Normal'], [1.6, 'Strong']], def: 1 });
+    return list;
+  }
+  function optVal(id, key) {
+    const v = optVals[id] && optVals[id][key]; if (v != null) return v;
+    const o = options(id).find((x) => x.key === key); return o ? o.def : (key === 'trail' || key === 'punch' ? 1 : 0);
+  }
+  function setOpt(id, key, v) { if (v == null) { if (optVals[id]) delete optVals[id][key]; } else (optVals[id] = optVals[id] || {})[key] = v; }
+  function clearOpts(id) { delete optVals[id]; }
   function prog(id) { if (!progs[id]) progs[id] = program(HEAD + look(id).frag); return progs[id]; }
   function quad() { gl.drawArrays(gl.TRIANGLES, 0, 3); }
 
@@ -448,7 +468,9 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     if (u.uRes) gl.uniform2f(u.uRes, w, h);
     for (const [k, c] of [['uPalA', 0], ['uPalB', 1], ['uPalC', 2]]) if (u[k]) gl.uniform3fv(u[k], rgb(palOf(current).c[c]));
     set('uTime', t / 1000); set('uBass', S.bass); set('uMid', S.mid); set('uTreb', S.treb); set('uLevel', S.level);
-    set('uBeat', S.beat); set('uBassHit', S.bassHit || 0); set('uHit', S.hit || 0); set('uPitch', S.pitch); set('uTravel', travel); set('uFrame', frameNo % 10000); set('uDance', (S.beatPos || 0) % 4096);
+    const punch = optVal(current, 'punch');
+    set('uDir', optVal(current, 'dir')); set('uTrail', optVal(current, 'trail')); set('uOpt0', optVal(current, 'opt0')); set('uOpt1', optVal(current, 'opt1'));
+    set('uBeat', S.beat * punch); set('uBassHit', (S.bassHit || 0) * punch); set('uHit', (S.hit || 0) * punch); set('uPitch', S.pitch); set('uTravel', travel); set('uFrame', frameNo % 10000); set('uDance', (S.beatPos || 0) % 4096);
     quad();
     front = back;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
@@ -478,5 +500,5 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
   }
   function removeLook(id) { const i = LOOKS.findIndex((x) => x.id === id); if (i >= 0 && LOOKS[i].mine) LOOKS.splice(i, 1); delete progs[id]; }
 
-  window.GlowClear = { LOOKS, fancy: (id) => { const l = look(id); return l && l.mine ? !!l.fancy : FANCY.has(id); }, PALETTES, palName: (id) => Object.keys(PALETTES).find((k) => PALETTES[k] === palOf(id)) || 'glow', check, addLook, removeLook, words, colourTag, setPalette: (n) => { palOverride = PALETTES[n] ? n : null; }, defaultPal: (id) => (look(id) && look(id).pal) || LOOK_PAL[id] || 'glow', setLookPalette: (id, n) => { if (PALETTES[n]) lookPal[id] = n; else delete lookPal[id]; }, init, show, render, look, setArt, get current() { return current; } };
+  window.GlowClear = { LOOKS, fancy: (id) => { const l = look(id); return l && l.mine ? !!l.fancy : FANCY.has(id); }, PALETTES, palName: (id) => Object.keys(PALETTES).find((k) => PALETTES[k] === palOf(id)) || 'glow', check, addLook, removeLook, words, colourTag, setPalette: (n) => { palOverride = PALETTES[n] ? n : null; }, options, optVal, setOpt, clearOpts, defaultPal: (id) => (look(id) && look(id).pal) || LOOK_PAL[id] || 'glow', setLookPalette: (id, n) => { if (PALETTES[n]) lookPal[id] = n; else delete lookPal[id]; }, init, show, render, look, setArt, get current() { return current; } };
 })();

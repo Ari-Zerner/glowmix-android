@@ -48,7 +48,7 @@
     </div>
     <div class="corner">
       <button id="b-full" title="Full screen (Enter)" class="desktop-only"><i>⛶</i><b>Full screen</b></button>
-      <button id="b-colours" title="Colours (P)"><i>🎨</i><b>Colours</b></button>
+      <button id="b-colours" title="Adjust this look (P)"><i>🎛</i><b>Adjust</b></button>
       <button id="b-menu" title="Settings (S)"><i>⚙️</i><b>Settings</b></button>
     </div>
   </div>
@@ -111,11 +111,13 @@
   <div id="info-body" class="info-body"></div>
 </div>
 
-<!-- Colours: right on the controls, applied live while you watch -->
-<div id="colours" class="sheet colours" hidden role="dialog" aria-label="Colours">
-  <div class="sheet-head"><h2 id="col-title">Colours</h2><button class="x" data-close aria-label="Close">✕</button></div>
+<!-- Adjust: colours and the look's own options, right on the controls, applied live while you watch -->
+<div id="colours" class="sheet colours" hidden role="dialog" aria-label="Adjust this look">
+  <div class="sheet-head"><h2 id="col-title">Adjust</h2><button class="x" data-close aria-label="Close">✕</button></div>
+  <div class="label">Colours</div>
   <div class="chips" id="col-scope"></div>
   <div class="chips" id="col-chips"></div>
+  <div id="col-opts"></div>
   <div class="chips" id="col-reset"></div>
 </div>
 

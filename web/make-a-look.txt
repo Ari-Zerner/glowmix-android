@@ -18,8 +18,12 @@ Return ONE JSON object, nothing else:
   "name": "Short Name",
   "palette": "glow" | "sunset" | "ocean" | "neon" | "fire" | "ice" | "forest" | "candy",
   "tags": ["🥁 bass → the centre swells", "💥 beats → a ring flies out", "✨ highs → sparkles"],
-  "frag": "void main() { ... }"
+  "frag": "void main() { ... }",
+  "opts": [{ "name": "Rings", "choices": [[1, "One"], [3, "Three"]], "def": 1 }]   (optional)
 }
+- opts: up to two settings people can change in the Adjust panel; the shader reads the chosen number as
+  uOpt0 and uOpt1 (floats). Every look also gets Beats and, if it uses prev(), Trails; looks using
+  alongLong() get Direction. Leave opts out if the look needs none.
 - tags: 2-3 lines, each "<emoji> <what you hear> → <what you see>". Use "{colour}" as a whole tag to
   get the standard colour line.
 - frag: the shader body only. Lumisong adds the header below in front of it. Write helper functions

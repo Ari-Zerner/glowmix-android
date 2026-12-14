@@ -97,7 +97,7 @@ def browser_mode(b, url):
     p.evaluate('document.activeElement.blur()'); p.keyboard.press('i'); p.wait_for_timeout(200)
     check('browser: I explains the current look', p.is_visible('#info') and p.inner_text('#info-title') == pick_name)
     p.keyboard.press('Escape'); p.wait_for_timeout(200)
-    # Colours: the 🎨 button on the controls; "Just this look" by default, "Every look" switches to one palette.
+    # Adjust: the 🎛 button on the controls; colours ('Just this look' by default, 'Every look' for one palette), then options.
     p.evaluate("__glowmix.show('clear:ring')"); p.wait_for_timeout(300)
     p.evaluate("document.getElementById('b-colours').click()"); p.wait_for_timeout(300)
     check('colours: the Colours button opens a sheet for the current look', p.is_visible('#colours') and 'Ring' in p.inner_text('#col-title'), p.inner_text('#col-title'))
@@ -109,7 +109,14 @@ def browser_mode(b, url):
     check('colours: Every look uses one palette everywhere', p.evaluate("GlowClear.palName('bars')") == 'ocean' and p.evaluate("GlowClear.palName('ring')") == 'ocean')
     p.click('#col-scope .chip:has-text("Just this look")'); p.wait_for_timeout(200)
     check('colours: back to Just this look restores each look\'s own', p.evaluate("GlowClear.palName('ring')") == 'fire')
-    p.click('#col-reset .chip:has-text("Back to its default")'); p.wait_for_timeout(200)
+    p.click('#col-reset .chip:has-text("Back to its defaults")'); p.wait_for_timeout(200)
+    p.evaluate("__glowmix.show('clear:bars')"); p.wait_for_timeout(300)
+    check('adjust: a look offers its own options', 'Peak markers' in p.inner_text('#col-opts') and 'Beats' in p.inner_text('#col-opts'), p.inner_text('#col-opts'))
+    p.click('#col-opts .chip:has-text("96")'); p.wait_for_timeout(200)
+    check('adjust: an option sticks to that look', p.evaluate("GlowClear.optVal('bars','opt0')") == 96 and p.evaluate("JSON.parse(localStorage.getItem('glowmix.lookOpts'))['bars']['opt0']") == 96)
+    p.click('#col-reset .chip:has-text("Back to its defaults")'); p.wait_for_timeout(200)
+    check('adjust: Back to its defaults clears it', p.evaluate("GlowClear.optVal('bars','opt0')") == 48)
+    p.evaluate("__glowmix.show('clear:ring')"); p.wait_for_timeout(300)
     check('colours: reset puts a look back to its default', p.evaluate("GlowClear.palName('ring')") == p.evaluate("GlowClear.defaultPal('ring')") and 'ring' not in p.evaluate("JSON.parse(localStorage.getItem('glowmix.lookPal'))"))
     p.keyboard.press('Escape'); p.wait_for_timeout(200)
     # Make your own: the editor runs what you type, reports errors by line, saves, and shares by link.

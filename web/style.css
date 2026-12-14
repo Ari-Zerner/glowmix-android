@@ -214,6 +214,10 @@ a.btnlike { display: inline-block; text-decoration: none; color: inherit; paddin
 
 /* Colours sheet: short, and no dimming, so the look stays visible while you pick. */
 .sheet-bg.clear { background: transparent; }
-.sheet.colours { max-height: 46vh; }
+.sheet.colours { max-height: 52vh; padding-top: 4px; }
+.sheet.colours h2 { margin: 6px 0; font-size: 17px; }
+.sheet.colours .chip { padding: 6px 11px; font-size: 13.5px; }
+@media (min-width: 900px) { .sheet.colours { left: auto; right: 16px; top: 16px; bottom: 16px; transform: none; width: 380px; max-height: none; border-radius: 18px; } }
+.sheet.colours .label { margin: 10px 0 6px; font-size: 13px; opacity: .7; }
 .sheet.colours #col-scope { margin-bottom: 12px; }
 .sheet.colours #col-reset { margin-top: 12px; }

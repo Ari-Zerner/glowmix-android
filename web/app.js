@@ -399,7 +399,7 @@ function openColours() { openSheet('colours'); renderColours(); }
 function renderColours() {
   const lid = current && current.slice(6), L = CL.look(lid); if (!L) return;
   const every = settings.palette !== 'look';
-  $('col-title').textContent = every ? 'Colours for every look' : 'Colours for ' + L.name;
+  $('col-title').textContent = 'Adjust ' + L.name;
   const scope = $('col-scope'); scope.innerHTML = '';
   for (const [v, text] of [[false, 'Just this look'], [true, 'Every look']]) {
     const b = el('button', text, 'chip' + (v === every ? ' on' : '')); b.type = 'button';
@@ -422,14 +422,37 @@ function renderColours() {
     };
     chips.appendChild(b);
   }
-  // Undo: this look back to its own colours, or every look back to theirs.
+  // The look's own options (CL.options): direction, its own settings, trails, how hard beats hit.
+  const opts = $('col-opts'); opts.innerHTML = '';
+  for (const o of CL.options(lid)) {
+    const row = el('div', null, 'chips'), cur = CL.optVal(lid, o.key);
+    for (const [v, text] of o.choices) {
+      const b = el('button', text, 'chip' + (v === cur ? ' on' : '')); b.type = 'button';
+      b.onclick = () => { setLookOpt(lid, o.key, v === o.def ? null : v); renderColours(); };
+      row.appendChild(b);
+    }
+    opts.append(el('div', o.name, 'label'), row);
+  }
+  // Undo: this look back to its defaults, or every look back to theirs.
   const resets = $('col-reset'); resets.innerHTML = '';
   const addReset = (text, fn) => { const b = el('button', text, 'chip'); b.type = 'button'; b.onclick = () => { fn(); describe(current, false); renderColours(); }; resets.appendChild(b); };
-  if (!every && lookPal[lid]) addReset('↺ Back to its default', () => { delete lookPal[lid]; store.set('lookPal', lookPal); CL.setLookPalette(lid, null); });
-  if (every || Object.keys(lookPal).length) addReset('↺ Every look to its default', () => {
+  if ((!every && lookPal[lid]) || lookOpts[lid]) addReset('↺ Back to its defaults', () => {
+    delete lookPal[lid]; store.set('lookPal', lookPal); CL.setLookPalette(lid, null);
+    delete lookOpts[lid]; store.set('lookOpts', lookOpts); CL.clearOpts(lid); });
+  if (every || Object.keys(lookPal).length || Object.keys(lookOpts).length) addReset('↺ Every look to its defaults', () => {
     for (const id of Object.keys(lookPal)) CL.setLookPalette(id, null);
-    lookPal = {}; store.set('lookPal', lookPal); settings.palette = 'look'; store.set('palette', 'look'); CL.setPalette('look'); });
+    for (const id of Object.keys(lookOpts)) CL.clearOpts(id);
+    lookPal = {}; store.set('lookPal', lookPal); lookOpts = {}; store.set('lookOpts', lookOpts);
+    settings.palette = 'look'; store.set('palette', 'look'); CL.setPalette('look'); });
 }
+let lookOpts = store.get('lookOpts', {});
+function setLookOpt(lid, key, v) {
+  const o = lookOpts[lid] = lookOpts[lid] || {};
+  if (v == null) delete o[key]; else o[key] = v;
+  if (!Object.keys(o).length) delete lookOpts[lid];
+  store.set('lookOpts', lookOpts); CL.setOpt(lid, key, v);
+}
+function applyLookOpts() { for (const [id, o] of Object.entries(lookOpts)) for (const [k, v] of Object.entries(o)) CL.setOpt(id, k, v); }
 
 // ---------- make your own ----------
 // A look you make is one shader plus a name, palette and "sound → picture" lines. Saved on this device, shared as a
@@ -450,7 +473,7 @@ function loadMine() {
 const b64u = { enc: (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
   dec: (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) };
 async function packLook(l) {
-  const json = new TextEncoder().encode(JSON.stringify({ n: l.name, p: l.pal, t: l.tags, f: l.frag, b: l.by || undefined }));
+  const json = new TextEncoder().encode(JSON.stringify({ n: l.name, p: l.pal, t: l.tags, f: l.frag, b: l.by || undefined, o: l.opts || undefined, s: lookOpts[l.id] || undefined }));
   if (!window.CompressionStream) return 'j' + b64u.enc(json);
   const z = new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
   return 'z' + b64u.enc(z);
@@ -460,7 +483,22 @@ async function unpackLook(s) {
   if (s[0] === 'z') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
   const o = JSON.parse(new TextDecoder().decode(bytes));
   return { name: String(o.n || 'Shared look').slice(0, 40), pal: CL.PALETTES[o.p] ? o.p : 'glow', tags: (Array.isArray(o.t) ? o.t : []).slice(0, 4).map((x) => String(x).slice(0, 90)),
-    frag: String(o.f || ''), by: o.b ? String(o.b).slice(0, 40) : '' };
+    frag: String(o.f || ''), by: o.b ? String(o.b).slice(0, 40) : '', opts: cleanOpts(o.o), set: cleanSet(o.s) };
+}
+// A look's own options, from a link or an AI's JSON: at most two, each a name and up to six [number, label] choices.
+function cleanOpts(a) {
+  if (!Array.isArray(a)) return undefined;
+  const out = a.slice(0, 2).map((x) => {
+    const choices = (Array.isArray(x && x.choices) ? x.choices : []).slice(0, 6).filter((c) => Array.isArray(c) && isFinite(+c[0]))
+      .map((c) => [+c[0], String(c[1] == null ? c[0] : c[1]).slice(0, 24)]);
+    return choices.length ? { name: String(x.name || 'Option').slice(0, 24), choices, def: isFinite(+x.def) ? +x.def : choices[0][0] } : null;
+  }).filter(Boolean);
+  return out.length ? out : undefined;
+}
+function cleanSet(o) {
+  if (!o || typeof o !== 'object') return undefined;
+  const out = {}; for (const k of ['dir', 'trail', 'punch', 'opt0', 'opt1']) if (isFinite(+o[k]) && o[k] !== null) out[k] = +o[k];
+  return Object.keys(out).length ? out : undefined;
 }
 async function shareLook(l) {
   const url = (window.GLOWMIX_SHARE_URL || location.href.split('#')[0]) + '#look=' + await packLook(l);
@@ -478,15 +516,18 @@ async function importFromLink() {
     const id = same ? same.id : 'u-' + Date.now().toString(36);
     const err = CL.addLook(Object.assign({ id, mine: true }, l));
     if (err) { toast("That look's shader doesn't run here"); log('import failed', err); return; }
+    const set = l.set; delete l.set;
     if (!same) { mine.push(Object.assign({ id }, l)); saveMine(); }
+    if (set) for (const [k, v] of Object.entries(set)) setLookOpt(id, k, v);
     refreshClearIds(); show('clear:' + id); toast(`Added “${l.name}” to your looks`);
   } catch (e) { log('import failed', e); toast("Couldn't read that look link"); }
 }
 
 let edId = null, edTimer = 0, edPrevLook = null;
+let edOpts;
 function edLook() {
   return { name: $('ed-name').value.trim() || 'My look', pal: $('ed-pal').dataset.v || 'glow',
-    tags: $('ed-tags').value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 4), frag: $('ed-code').value };
+    tags: $('ed-tags').value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 4), frag: $('ed-code').value, opts: edOpts };
 }
 function renderEdPal(v) {
   const box = $('ed-pal'); box.innerHTML = ''; box.dataset.v = v;
@@ -512,6 +553,7 @@ function openEditor(id, remix = false) {
   renderEdPal(src ? (src.pal || CL.palName(id)) : 'glow');
   $('ed-tags').value = src ? reactTags('clear:' + id).join('\n') : '';
   $('ed-code').value = src ? src.frag.replace(/^\n/, '') : STARTER;
+  edOpts = src ? src.opts : undefined;
   $('ed-delete').hidden = !own;
   if (settings.interval > 0) { lastInterval = settings.interval; settings.interval = 0; updateCycle(); }   // hold while editing
   openSheet('editor'); edTry();
@@ -552,7 +594,7 @@ $('ed-paste').onclick = async () => {
   let o = null; try { o = JSON.parse(j); } catch {}
   if (o && o.frag) {
     $('ed-name').value = String(o.name || '').slice(0, 40); if (CL.PALETTES[o.palette]) renderEdPal(o.palette);
-    $('ed-tags').value = (o.tags || []).join('\n'); $('ed-code').value = String(o.frag);
+    $('ed-tags').value = (o.tags || []).join('\n'); $('ed-code').value = String(o.frag); edOpts = cleanOpts(o.opts);
   } else $('ed-code').value = t.replace(/^```\w*\n?|```\s*$/g, '');
   edTry();
 };
@@ -768,7 +810,7 @@ function init() {
   createViz();
   CL.setPalette(settings.palette);
   loadMine();
-  applyLookPals();
+  applyLookPals(); applyLookOpts();
   setTimeout(importFromLink, 0);
   const last = store.get('last', null);
   // First ever open: the most obviously musical look. After that, where you left off.
