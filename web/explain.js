@@ -265,6 +265,11 @@ look has one colour.</li>
       ['A brighter outline', 'a beat'],
       ['The shape turning faster', 'louder music'],
     ]],
+    lanterns: ['Sky lanterns drifting up over a still lake, one released for every note.', [
+      ['A new lantern', 'a note starting (low notes left, high notes right)'],
+      ['A big lantern rising fast', 'a strong note'],
+      ['Lanterns flickering brighter', 'hi-hats, cymbals, bright sounds'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],
