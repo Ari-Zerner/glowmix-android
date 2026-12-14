@@ -231,6 +231,12 @@ look has one colour.</li>
       ['The eyespots growing', 'bass and kick drums'],
       ['Bigger wings', 'louder music'],
     ]],
+    campfire: ['A campfire whose flames are the spectrum: bass in the middle of the fire, high notes at its edges.', [
+      ['Part of the fire leaping higher', 'that pitch getting louder'],
+      ['The whole fire flaring', 'a beat'],
+      ['An ember drifting up', 'a note starting'],
+      ['Flames flickering faster', 'louder music'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],

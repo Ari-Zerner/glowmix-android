@@ -81,7 +81,7 @@ def browser_mode(b, url):
     check('browser: clear looks are the default', first.startswith('clear:'))
     p.wait_for_function('window.__glowmix.beats > 2', timeout=30000)
     check('browser: the demo beat is heard as beats', p.evaluate('window.__glowmix.beats') > 2)
-    lit = canvas_lit(p); check('browser: clear look draws', lit > 0.5, f'avg={lit:.1f}')
+    lit = canvas_lit(p); check('browser: clear look draws', lit > 0.5, f'avg={lit:.1f} on {p.evaluate("window.__glowmix.preset")}')
     p.keyboard.press('l'); p.wait_for_timeout(300)
     check('browser: L opens the look picker with every look', p.is_visible('#picker') and p.locator('#pk-grid .pk:not(.pk-make)').count() == p.evaluate('GlowClear.LOOKS.length'))
     check('browser: tabs are All, Classic, Scenes and Loved', [t.split(' (')[0] for t in p.locator('#pk-tabs .chip').all_inner_texts()] == ['All', 'Classic', 'Scenes', '♥ Loved'], str(p.locator('#pk-tabs .chip').all_inner_texts()))

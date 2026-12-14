@@ -58,7 +58,7 @@ vec2 gravRes() { return tall() ? uRes.yx : uRes; }
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
   // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it (Ari 7014).
-  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly']);
+  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire']);
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
     waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
   let palOverride = null; const lookPal = {};
@@ -588,6 +588,23 @@ void main() {
   float body = length(vec2(p.x * 3.2, max(abs(p.y + .02) - .12, 0.)));
   col += mix(pal(uPitch), vec3(1.), .3) * smoothstep(.04, .015, body);
   o = vec4(max(col, prev(vUv) * .5), 1.);
+}` },
+    { id: 'campfire', name: 'Campfire', pal: 'fire', tags: ['🔥 the flames are the spectrum: bass in the middle, highs at the edges', '📏 louder → that part of the fire leaps higher', '✨ every note throws up an ember'], frag: `
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  vec2 q = grav(), G = gravRes(); float A = G.x / G.y; vec2 p = vec2(q.x * A, q.y);
+  float u = clamp(abs(q.x - .5) * 2.3, 0., 1.);   // bass in the middle of the fire, highs at its edges
+  float sv = (spec(u - .04) + spec(u) + spec(u + .04)) / 3., h = (.07 + .62 * sv * (1. - .5 * u) + .12 * uBeat) * (1. - u * u);
+  float n = vnoise(vec2(p.x * 7., p.y * 5. - uTravel * 24.)) + .5 * vnoise(vec2(p.x * 15., p.y * 11. - uTravel * 40.));
+  float f = clamp(1. - q.y / max(h, .001) + (n - .75) * .9 * q.y / max(h, .05), 0., 1.);
+  vec3 col = pal(f * .95) * smoothstep(.0, .35, f) * (.5 + .8 * f);
+  for (int i = 0; i < 20; i++) {
+    vec3 e = note(i); if (e.z < .01) break; if (e.y > 2.) continue;
+    vec2 ep = vec2((.5 + (fract(e.z * 7.3) > .5 ? 1. : -1.) * e.x * .42) * A + .04 * sin(e.y * 5. + e.x * 30.), .12 + e.y * (.25 + .2 * e.z));
+    col += pal(.75) * smoothstep(.006, 0., length(p - ep)) * (1. - e.y / 2.) * 1.5;
+  }
+  o = vec4(max(col, prev(vUv) * .35), 1.);
 }` },
     { id: 'city', name: 'Night City', pal: 'neon', tags: ['🏙 a building per pitch, low notes left', '🪟 louder → more windows light up', '🥁 beats → the sky flashes'], frag: `
 void main() {
