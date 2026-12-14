@@ -188,6 +188,25 @@ look has one colour.</li>
       ['Quick chop in the front row', 'hi-hats, cymbals, bright sounds'],
       ['White foam along the crests', 'a beat, and louder music'],
     ]],
+    ink: ['Coloured ink dropped onto water, one drop per note, slowly drifting and fading.', [
+      ['A new blot of ink', 'a note starting'],
+      ['A wide, bright blot', 'a strong note'],
+      ['Blots on the left / right', 'low notes / high notes'],
+      ['The ink swirling faster', 'louder music'],
+    ]],
+    spiro: ['A spirograph drawn by three spinning gears, each one sized by part of the sound.', [
+      ['The big outer loop swelling', 'bass and kick drums'],
+      ['The loops along it growing', 'voices and most instruments'],
+      ['Tiny curls appearing', 'hi-hats, cymbals, bright sounds'],
+      ['The whole pattern spinning faster', 'louder music'],
+      ['A flash', 'a beat'],
+    ]],
+    jelly: ['A glowing jellyfish swimming to the beat, its tentacles drawn from the spectrum.', [
+      ['The bell squeezing and stretching', 'the beat'],
+      ['A tentacle trailing longer', 'its pitch getting louder (low notes on the left)'],
+      ['Tentacles waving faster', 'louder music'],
+      ['A brighter bell', 'louder music'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],

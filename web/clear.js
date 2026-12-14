@@ -58,7 +58,7 @@ vec2 gravRes() { return tall() ? uRes.yx : uRes; }
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
   // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it (Ari 7014).
-  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves']);
+  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly']);
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
     waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
   let palOverride = null; const lookPal = {};
@@ -465,6 +465,61 @@ void main() {
     }
   }
   o = vec4(col, 1.);
+}` },
+    { id: 'ink', name: 'Ink Bloom', pal: 'candy', tags: ['🎨 every note drops ink: low notes left, high notes right', '📏 stronger notes spread wider', '💧 the ink slowly drifts and fades'], frag: `
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  vec2 p = centred(), F = fitScale() * .5; vec3 col = vec3(0);
+  for (int i = 0; i < 12; i++) {
+    vec3 n = note(i); if (n.z < .01) break; if (n.y > 1.6) continue;
+    vec2 c = vec2((n.x - .5) * 1.7 * F.x, (fract(n.x * 5.13 + n.z * 2.71) - .5) * 1.4 * F.y), d = p - c;
+    float r = length(d), R = .03 + .2 * n.z * sqrt(n.y / 1.6 + .03);
+    float edge = R * (.75 + .5 * vnoise(d / R * 2.2 + n.x * 37.));
+    float blot = smoothstep(edge, edge * .55, r), rim = smoothstep(.018, 0., abs(r - edge));
+    col += pal(n.x) * (blot * .22 + rim * .4) * exp(-n.y * 1.1) * (.6 + n.z);
+  }
+  // The ink already on the page drifts a little and fades, so the picture keeps the last few seconds.
+  vec2 w = vec2(vnoise(vUv * 5. + uTravel * 2.), vnoise(vUv * 5. + 7.3 - uTravel * 2.)) - .5;
+  o = vec4(max(col, prev(vUv + w * .004) * .975), 1.);
+}` },
+    { id: 'spiro', name: 'Spirograph', pal: 'glow', tags: ['⚙️ three gears: bass the big one, mids the middle, highs the small', '📏 louder → that gear grows, reshaping the pattern', '🥁 beats → it flashes'], frag: `
+float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)); }
+void main() {
+  vec2 p = centred(); float ro = uTravel * 2.;
+  float R1 = .2 + .1 * uBass + .05 * uBassHit, R2 = .05 + .11 * uMid, R3 = .02 + .08 * uTreb;
+  float d = 1e9, at = 0.;
+  vec2 last = R1 * vec2(cos(ro), sin(ro)) + R2 * vec2(cos(-ro * 1.5), sin(-ro * 1.5)) + R3 * vec2(cos(ro * 3.), sin(ro * 3.));
+  for (int i = 1; i <= 140; i++) {
+    float t = float(i) / 140. * 6.28318;
+    vec2 cur = R1 * vec2(cos(t + ro), sin(t + ro)) + R2 * vec2(cos(-4. * t - ro * 1.5), sin(-4. * t - ro * 1.5)) + R3 * vec2(cos(11. * t + ro * 3.), sin(11. * t + ro * 3.));
+    float di = seg(p, last, cur); if (di < d) { d = di; at = t; }
+    last = cur;
+  }
+  vec3 c = pal(fract(uPitch + .12 * sin(at * 2.)));
+  vec3 col = c * (smoothstep(.005, 0., d) + .3 * exp(-d * 45.)) * (1. + .7 * uBeat) + vec3(1.) * smoothstep(.0018, 0., d) * .35;
+  float ca = cos(.006), sa = sin(.006);
+  o = vec4(max(col, prev(uncentre(mat2(ca, -sa, sa, ca) * p * .995)) * .9), 1.);
+}` },
+    { id: 'jelly', name: 'Jellyfish', pal: 'ocean', tags: ['🪼 the bell squeezes on every beat', '🎚 a tentacle per pitch, low notes left', '📏 louder → that tentacle trails longer'], frag: `
+void main() {
+  vec2 p = centred(); vec3 col = vec3(0);
+  float sq = pow(1. - fract(uDance), 3.);   // 1 right on the beat, easing back before the next
+  float bw = .27 * (1. - .16 * sq), bh = .17 * (1. + .22 * sq);
+  vec2 bc = vec2(0., .2 + .03 * sq);
+  vec2 b = (p - bc) / vec2(bw, bh); float rb = length(b), top = step(-.2, b.y);
+  vec3 c = pal(uPitch);
+  col += c * smoothstep(1., .85, rb) * top * (.18 + .3 * uLevel + .3 * sq);
+  col += c * smoothstep(.07, 0., abs(rb - 1.)) * top * (.7 + .5 * sq);
+  col += mix(c, vec3(1.), .5) * smoothstep(.45, .2, length((p - bc - vec2(0., .02)) / vec2(bw, bh * .7))) * .25 * top;
+  float rim = bc.y - bh * .2;
+  for (int i = 0; i < 12; i++) {
+    float fi = float(i), u = (fi + .5) / 12., v = spec(u), len = .14 + .52 * v;
+    float yy = rim - p.y; if (yy < 0. || yy > len) continue;
+    float x = (u - .5) * 1.8 * bw * (1. + yy * .5) + .035 * sin(yy * 13. - uTravel * 14. + fi * 1.3) * (yy / len + .15);
+    col += pal(u) * smoothstep(.007, 0., abs(p.x - x)) * (1. - yy / len) * (.5 + 1.1 * v);
+  }
+  o = vec4(max(col, prev(vUv + vec2(0., .0025)) * .86), 1.);
 }` },
     { id: 'city', name: 'Night City', pal: 'neon', tags: ['🏙 a building per pitch, low notes left', '🪟 louder → more windows light up', '🥁 beats → the sky flashes'], frag: `
 void main() {
