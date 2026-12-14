@@ -1,0 +1,67 @@
+HOW TO WRITE A GLOWMIX LOOK
+===========================
+
+Glowmix (https://app.arizerner.com/glowmix/) is a music visualizer. A "look" is one WebGL2 fragment
+shader (GLSL ES 3.00) that runs every frame, plus a name, a palette and a few short lines saying how
+the picture follows the music. This page is written so an AI assistant can write or remix looks.
+
+THE GOAL
+- Anyone watching should feel the picture match the sound: a kick drum, a beat, a loud chorus or a
+  high cymbal should each visibly do something. Prefer one clear idea over many vague ones.
+- It should also be beautiful and fun to watch: motion, depth, glow, restraint with colour.
+- Colour should mean pitch: use pal(x), where x runs 0 (low notes) to 1 (high notes).
+- It runs on phones: keep loops short (no more than ~64 iterations a pixel), no huge textures.
+
+WHAT TO RETURN
+Return ONE JSON object, nothing else:
+{
+  "name": "Short Name",
+  "palette": "glow" | "sunset" | "ocean" | "neon" | "fire" | "ice" | "forest" | "candy",
+  "tags": ["🥁 bass → the centre swells", "💥 beats → a ring flies out", "✨ highs → sparkles"],
+  "frag": "void main() { ... }"
+}
+- tags: 2-3 lines, each "<emoji> <what you hear> → <what you see>". Use "{colour}" as a whole tag to
+  get the standard colour line.
+- frag: the shader body only. Glowmix adds the header below in front of it. Write helper functions
+  above main() if you need them. Set the output colour with:  o = vec4(rgb, 1.);
+
+WHAT YOU GET (already declared; do not redeclare)
+  in vec2 vUv;            screen position, 0..1 (0,0 = bottom left)
+  out vec4 o;             the pixel's colour
+  uniform vec2 uRes;      canvas size in pixels
+  uniform float uTime;    seconds since start
+  uniform float uBass, uMid, uTreb;  loudness of the low / middle / high third, 0..1 (auto-levelled)
+  uniform float uLevel;   overall loudness, 0..1
+  uniform float uBeat;    1 on each beat, then decays to 0 over ~0.3 s (locks to the song's tempo)
+  uniform float uBassHit; 0..1, spikes when the bass suddenly jumps (kick drums); best for "punch"
+  uniform float uHit;     0..1, spikes when the overall loudness suddenly jumps
+  uniform float uPitch;   where the music's weight is, 0 (bassy) .. 1 (bright)
+  uniform float uTravel;  a clock that runs faster when the music is louder; use it for motion
+  uniform float uFrame;   frame counter (0..9999), handy as a random seed
+  float spec(float x)     loudness of the pitch at x (0 = lowest, 1 = highest), 0..1, 64 bands
+  float peak(float x)     like spec but holds its peaks and falls slowly (for peak markers)
+  float wav(float x)      the sound wave itself at x (0..1 across ~a 25 ms window), -1..1
+  vec3 pal(float x)       the look's palette colour for pitch x (0 low .. 1 high)
+  float hash(vec2 p)      a pseudo-random number 0..1
+  vec3 prev(vec2 uv)      the previous frame at uv, very slightly darkened (for trails and feedback)
+  vec3 kept(vec2 uv)      the previous frame at uv, unchanged (for scrolling history)
+  float asp()             width / height
+  vec2 fitScale()         uRes / min(uRes.x, uRes.y)
+  vec2 centred()          this pixel, centred on the screen, in units of the shorter side
+                          (so a circle of radius 0.45 always fits, upright phone or wide TV)
+  vec2 uncentre(vec2 p)   back from centred units to vUv (e.g. prev(uncentre(p * .98)) zooms trails)
+
+FEEDBACK (TRAILS, ECHOES, FLOW)
+Reading prev() lets a look remember: o = vec4(max(newColour, prev(vUv) * .9), 1.) leaves trails;
+prev(uncentre(p * .97)) makes them fly outward; prev(uncentre(rot * p)) spins them; offsetting the
+lookup by a noise field makes the image flow like liquid. Multiply by less than 1 so it fades.
+
+EXAMPLE (Bass Bloom)
+{
+  "name": "Bass Bloom",
+  "palette": "sunset",
+  "tags": ["🥁 bass → the centre swells", "💥 each beat → a ring flies out", "✨ highs → sparkles"],
+  "frag": "void main() {\n  vec2 p = centred(); float r = length(p);\n  float R = .04 + .08 * uBass + .2 * uBassHit;\n  vec3 col = pal(uPitch) * smoothstep(R, R * .4, r) * (.6 + uBass);\n  col += pal(.9) * step(.996, hash(floor(vUv * uRes / 3.) + uFrame)) * uTreb;\n  vec3 trail = prev(uncentre(p * (.97 - .02 * uBeat))) * .93;\n  o = vec4(max(col, trail), 1.);\n}"
+}
+
+To use a look: in Glowmix, open Looks → "+ Make your own", tap "Paste", and paste the JSON.

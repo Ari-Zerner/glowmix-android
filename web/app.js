@@ -38,7 +38,10 @@ function log(...a) { console.log('[glowmix]', ...a); }
 // ---------- looks ----------
 // A look id is "clear:<id>" for our own looks, or a MilkDrop preset's name.
 const isClear = (id) => typeof id === 'string' && id.startsWith('clear:');
-const clearIds = CL.LOOKS.filter((l) => !(l.stereo && ANDROID)).map((l) => 'clear:' + l.id);   // phones capture in mono
+let clearIds = [];
+// Built-in looks, then the ones you made. (Stereo Scope is left out on phones, which capture in mono.)
+const refreshClearIds = () => { clearIds = CL.LOOKS.filter((l) => !(l.stereo && ANDROID) && l.id !== 'draft').map((l) => 'clear:' + l.id); };
+refreshClearIds();
 const lib = (g) => { const m = window[g]; if (!m) return {}; const c = m.default || m; return c.getPresets ? c.getPresets() : {}; };
 let allPresets = {};
 let bestNames = [];
@@ -320,7 +323,7 @@ function frame(t) {
 
 // ---------- UI ----------
 let uiTimer = 0;
-const anySheet = () => ['sheet', 'picker', 'info', 'allow'].some((s) => !$(s).hidden);
+const anySheet = () => ['sheet', 'picker', 'info', 'allow', 'editor'].some((s) => !$(s).hidden);
 function showUI(ms = UI_HIDE_MS) {
   $('ui').hidden = false; $('ui').classList.add('on'); $('caption').classList.remove('on'); $('caption').hidden = true;
   clearTimeout(uiTimer);
@@ -356,11 +359,13 @@ function toggleCycle() {
 }
 
 function openSheet(id) {
-  for (const s of ['sheet', 'picker', 'info', 'allow']) $(s).hidden = s !== id;
+  for (const s of ['sheet', 'picker', 'info', 'allow', 'editor']) $(s).hidden = s !== id;
   $('sheet-bg').hidden = false; clearTimeout(uiTimer);
   if (id === 'sheet') { counts(); refreshTitlesHint(); }
 }
-function closeSheet() { for (const s of ['sheet', 'picker', 'info', 'allow']) $(s).hidden = true; $('sheet-bg').hidden = true; showUI(); }
+function closeSheet() {
+  if (!$('editor').hidden && current === 'clear:draft') { CL.removeLook('draft'); current = null; if (edPrevLook && exists(edPrevLook)) show(edPrevLook); else next(); }
+  for (const s of ['sheet', 'picker', 'info', 'allow', 'editor']) $(s).hidden = true; $('sheet-bg').hidden = true; showUI(); }
 // Android Back: returns true if the page used it (closed something).
 window.glowBack = function () {
   if (!$('info').hidden && infoFrom === 'picker') { openPicker(); return true; }
@@ -378,7 +383,10 @@ function openPicker() {
   const cur = $('pk-grid').querySelector('.on'); if (cur) cur.scrollIntoView({ block: 'center' });
 }
 function thumbStyle(id) {
-  if (isClear(id)) { const i = CL.LOOKS.findIndex((l) => 'clear:' + l.id === id), n = CL.LOOKS.length;
+  if (isClear(id)) {
+    const L = CL.look(id.slice(6));
+    if (L && L.mine) { const c = (CL.PALETTES[L.pal] || CL.PALETTES.glow).c; return `background:linear-gradient(135deg,${c[0]},${c[1]} 55%,${c[2]})`; }
+    const built = CL.LOOKS.filter((l) => !l.mine), i = built.findIndex((l) => 'clear:' + l.id === id), n = built.length;
     return `background-image:url(clear-thumbs.jpg);background-size:${n * 100}% 100%;background-position:${n > 1 ? i / (n - 1) * 100 : 0}% 0`; }
   const t = looks[id] && looks[id].t; if (t == null) return '';
   const cols = 20, rows = Math.ceil(Object.keys(allPresets).length / cols) || 19;
@@ -398,6 +406,11 @@ function renderPicker() {
   const grid = $('pk-grid'); grid.innerHTML = '';
   if (!ids.length) grid.appendChild(el('p', pickTab === 'fav' && !q ? 'Nothing loved yet: tap ♡ Love it on looks you like.' : 'No looks match.', 'hint'));
   const frag = document.createDocumentFragment();
+  if (!q && pickTab === 'clear') {
+    const make = el('div', null, 'pk pk-make'), mb = el('button', null, 'pk-pick'); mb.type = 'button';
+    mb.append(el('span', '＋', 'th'), el('b', 'Make your own'), el('small', 'Write a look, or ask an AI to'));
+    mb.onclick = () => openEditor(null); make.appendChild(mb); frag.appendChild(make);
+  }
   for (const id of ids) {
     const card = el('div', null, 'pk' + (id === current ? ' on' : '') + (hidden.has(id) ? ' gone' : ''));
     const pickBtn = el('button', null, 'pk-pick'); pickBtn.type = 'button';
@@ -427,10 +440,143 @@ function openInfo(id = current, from = null) {
   if (id !== current) { const b = el('button', '▶ Show this look', 'small'); b.onclick = () => { show(id); closeSheet(); }; bar.appendChild(b); }
   const f = el('button', favs.has(id) ? '♥ Loved' : '♡ Love it', 'small'); f.onclick = () => { toggleFav(id); f.textContent = favs.has(id) ? '♥ Loved' : '♡ Love it'; };
   bar.appendChild(f);
+  const L2 = isClear(id) && CL.look(id.slice(6));
+  if (L2 && L2.mine) {
+    const e = el('button', '✎ Edit', 'small'); e.onclick = () => openEditor(id.slice(6)); bar.appendChild(e);
+    const sh = el('button', '🔗 Share', 'small'); sh.onclick = () => shareLook(L2); bar.appendChild(sh);
+  } else if (L2) {
+    const e = el('button', '✎ Remix', 'small'); e.onclick = () => openEditor(id.slice(6), true); bar.appendChild(e);
+  }
   if (infoFrom === 'picker') { const b = el('button', '‹ All looks', 'small'); b.onclick = openPicker; bar.prepend(b); }
   body.prepend(bar);
   openSheet('info'); body.scrollTop = 0;
 }
+
+// ---------- make your own ----------
+// A look you make is one shader plus a name, palette and "sound → picture" lines. Saved on this device, shared as a
+// link that carries the whole look (compressed into the part after #), so no server or account is involved.
+let mine = store.get('mine', []);
+const STARTER = `void main() {
+  vec2 p = centred(); float r = length(p);
+  // A ring whose radius follows the bass and whose glow follows the beat.
+  float R = .15 + .15 * uBass + .1 * uBassHit;
+  vec3 col = pal(uPitch) * smoothstep(.012, 0., abs(r - R)) * (1. + uBeat);
+  o = vec4(max(col, prev(uncentre(p * .985)) * .92), 1.);
+}`;
+function saveMine() { store.set('mine', mine); }
+function loadMine() {
+  for (const l of mine) { const err = CL.addLook(Object.assign({}, l, { mine: true })); if (err) log('my look failed', l.name, err); }
+  refreshClearIds();
+}
+const b64u = { enc: (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+  dec: (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) };
+async function packLook(l) {
+  const json = new TextEncoder().encode(JSON.stringify({ n: l.name, p: l.pal, t: l.tags, f: l.frag, b: l.by || undefined }));
+  if (!window.CompressionStream) return 'j' + b64u.enc(json);
+  const z = new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  return 'z' + b64u.enc(z);
+}
+async function unpackLook(s) {
+  let bytes = b64u.dec(s.slice(1));
+  if (s[0] === 'z') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  const o = JSON.parse(new TextDecoder().decode(bytes));
+  return { name: String(o.n || 'Shared look').slice(0, 40), pal: CL.PALETTES[o.p] ? o.p : 'glow', tags: (Array.isArray(o.t) ? o.t : []).slice(0, 4).map((x) => String(x).slice(0, 90)),
+    frag: String(o.f || ''), by: o.b ? String(o.b).slice(0, 40) : '' };
+}
+async function shareLook(l) {
+  const url = (window.GLOWMIX_SHARE_URL || location.href.split('#')[0]) + '#look=' + await packLook(l);
+  if (ANDROID && window.GlowAudio.share) return window.GlowAudio.share(url);
+  if (navigator.share) { try { await navigator.share({ title: l.name + ' · a Glowmix look', url }); return; } catch {} }
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { toast(url, 8000); }
+}
+// Opening a shared link adds the look to yours and shows it.
+async function importFromLink() {
+  const m = location.hash.match(/^#look=([jz][A-Za-z0-9_-]+)$/); if (!m) return;
+  window.history.replaceState(null, '', location.pathname + location.search);   // (our own 'history' is the look history)
+  try {
+    const l = await unpackLook(m[1]);
+    const same = mine.find((x) => x.frag === l.frag);
+    const id = same ? same.id : 'u-' + Date.now().toString(36);
+    const err = CL.addLook(Object.assign({ id, mine: true }, l));
+    if (err) { toast("That look's shader doesn't run here"); log('import failed', err); return; }
+    if (!same) { mine.push(Object.assign({ id }, l)); saveMine(); }
+    refreshClearIds(); show('clear:' + id); toast(`Added “${l.name}” to your looks`);
+  } catch (e) { log('import failed', e); toast("Couldn't read that look link"); }
+}
+
+let edId = null, edTimer = 0, edPrevLook = null;
+function edLook() {
+  return { name: $('ed-name').value.trim() || 'My look', pal: $('ed-pal').dataset.v || 'glow',
+    tags: $('ed-tags').value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 4), frag: $('ed-code').value };
+}
+function renderEdPal(v) {
+  const box = $('ed-pal'); box.innerHTML = ''; box.dataset.v = v;
+  for (const [k, P] of Object.entries(CL.PALETTES)) {
+    const b = el('button', P.name, 'chip' + (k === v ? ' on' : '')); b.type = 'button';
+    b.style.setProperty('--sw', `linear-gradient(90deg,${P.c.join(',')})`); b.classList.add('swatch');
+    b.onclick = () => { renderEdPal(k); edTry(); }; box.appendChild(b);
+  }
+}
+// Run what's in the editor on the live picture (as a draft until you save).
+function edTry() {
+  const l = edLook(), err = CL.addLook(Object.assign({ id: 'draft', mine: true }, l));
+  $('ed-status').className = 'hint' + (err ? ' err' : '');
+  $('ed-status').textContent = err ? err.split('\n').slice(0, 4).join('\n') : '✓ Running: play some music and watch it above.';
+  if (!err && current !== 'clear:draft') { CL.show('draft', performance.now(), false); setEngine('clear'); current = 'clear:draft'; describe(current, false); }
+}
+function openEditor(id, remix = false) {
+  edPrevLook = current && current !== 'clear:draft' ? current : edPrevLook;
+  const src = id ? CL.look(id) : null, own = src && src.mine && !remix;
+  edId = own ? id : null;
+  $('ed-title').textContent = own ? 'Edit your look' : remix ? 'Remix ' + src.name : 'Make your own look';
+  $('ed-name').value = src ? (remix ? src.name + ' remix' : src.name) : '';
+  renderEdPal(src ? (src.pal || CL.palName(id)) : 'glow');
+  $('ed-tags').value = src ? reactTags('clear:' + id).join('\n') : '';
+  $('ed-code').value = src ? src.frag.replace(/^\n/, '') : STARTER;
+  $('ed-delete').hidden = !own;
+  if (settings.interval > 0) { lastInterval = settings.interval; settings.interval = 0; updateCycle(); }   // hold while editing
+  openSheet('editor'); edTry();
+}
+for (const k of ['ed-name', 'ed-tags', 'ed-code']) $(k).addEventListener('input', () => { clearTimeout(edTimer); edTimer = setTimeout(edTry, 500); });
+$('ed-code').addEventListener('keydown', (e) => {   // Tab indents instead of leaving the box
+  if (e.key !== 'Tab') return; e.preventDefault(); const t = e.target, a = t.selectionStart;
+  t.value = t.value.slice(0, a) + '  ' + t.value.slice(t.selectionEnd); t.selectionStart = t.selectionEnd = a + 2;
+});
+$('ed-save').onclick = () => {
+  const l = edLook(), err = CL.check(l.frag); if (err) { toast('Fix the shader first'); return; }
+  const id = edId || 'u-' + Date.now().toString(36);
+  const i = mine.findIndex((x) => x.id === id), rec = Object.assign({ id }, l);
+  if (i >= 0) mine[i] = rec; else mine.push(rec);
+  saveMine(); CL.addLook(Object.assign({ mine: true }, rec)); CL.removeLook('draft'); refreshClearIds();
+  edId = id; $('ed-delete').hidden = false; $('ed-title').textContent = 'Edit your look';
+  current = null; show('clear:' + id); toast(`Saved “${l.name}”`);
+};
+$('ed-share').onclick = () => { const l = edLook(); if (CL.check(l.frag)) { toast('Fix the shader first'); return; } shareLook(l); };
+$('ed-delete').onclick = () => {
+  if (!edId || !confirm('Delete this look?')) return;
+  mine = mine.filter((x) => x.id !== edId); saveMine(); CL.removeLook(edId); refreshClearIds(); edId = null;
+  closeSheet(); next(); toast('Deleted');
+};
+$('ed-ai').onclick = async () => {
+  const spec = await fetch('make-a-look.txt').then((r) => r.text()).catch(() => '');
+  const prompt = `Please write a look for Glowmix, a music visualizer. Here's what I'd like: [describe it, e.g. "rain on a window, a drop on every beat"]\n\n` +
+    `Here is my current look, which you can change or replace:\n${JSON.stringify({ name: edLook().name, palette: edLook().pal, tags: edLook().tags, frag: edLook().frag }, null, 1)}\n\n${spec}`;
+  try { await navigator.clipboard.writeText(prompt); toast('Copied. Paste it into any AI chat, add what you want, then Paste its answer here', 6000); }
+  catch { toast("Couldn't copy; the guide is at make-a-look.txt", 5000); }
+};
+// Paste: the AI's JSON (even inside a code block or with chatter around it), or bare shader code.
+$('ed-paste').onclick = async () => {
+  let t = ''; try { t = await navigator.clipboard.readText(); } catch {}
+  if (!t) t = prompt('Paste the look here') || '';
+  if (!t.trim()) return;
+  const j = t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1);
+  let o = null; try { o = JSON.parse(j); } catch {}
+  if (o && o.frag) {
+    $('ed-name').value = String(o.name || '').slice(0, 40); if (CL.PALETTES[o.palette]) renderEdPal(o.palette);
+    $('ed-tags').value = (o.tags || []).join('\n'); $('ed-code').value = String(o.frag);
+  } else $('ed-code').value = t.replace(/^```\w*\n?|```\s*$/g, '');
+  edTry();
+};
 
 // ---------- now playing (Android) ----------
 let np = null, lastTrackKey = '', newSong = 0;
@@ -646,7 +792,7 @@ $('src-tab').onclick = () => pick(useTab);
 $('src-mic').onclick = () => pick(useMic);
 $('src-demo').onclick = () => { disconnectStream(); demo = true; sourceName = 'a demo beat'; $('src-name').textContent = sourceName; begin(); };
 
-window.__glowmix = { get current() { return current; }, order: () => pool(), frames: 0, preset: null, energy: 0, beats: 0, track: '', next, prev, show, android: ANDROID, sound: S,
+window.__glowmix = { get current() { return current; }, packLook, order: () => pool(), frames: 0, preset: null, energy: 0, beats: 0, track: '', next, prev, show, android: ANDROID, sound: S,
   get engine() { return engine; } };
 
 function init() {
@@ -657,6 +803,8 @@ function init() {
   loadPresetLibs();
   createViz();
   CL.setPalette(settings.palette);
+  loadMine();
+  setTimeout(importFromLink, 0);
   setCoverArt(null);
   const last = store.get('last', null);
   // First ever open: the most obviously musical look. After that, where you left off.

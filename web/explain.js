@@ -156,7 +156,10 @@ look has one colour.</li>
     rows.map(([see, hear]) => `<tr><td>${esc(hear[0].toUpperCase() + hear.slice(1))}</td><td class="arrow">→</td><td>${esc(see[0].toLowerCase() + see.slice(1))}</td></tr>`).join('') + '</table>';
 
   function clear(look) {
-    const [intro, raw] = CLEAR[look.id] || ['', []];
+    // Looks people made: their own "hear → see" tags become the table.
+    const own = () => [look.by ? 'Made by ' + look.by + '.' : 'A look made in Glowmix\'s editor.',
+      (look.tags || []).filter((t) => t.includes('→')).map((t) => { const [h, v] = t.replace(/^\S+\s/u, '').split('→'); return [v.trim(), h.trim()]; })];
+    const [intro, raw] = CLEAR[look.id] || own();
     const w = window.GlowClear.words(look.id), fill = (t) => t.replace('{low}', w[0]).replace('{high}', w[2]);
     const rows = raw.map(([see, hear]) => [fill(see), fill(hear)]);
     return `<p class="lede2">${esc(intro)}</p>${table(rows)}

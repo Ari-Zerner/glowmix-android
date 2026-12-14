@@ -95,6 +95,19 @@
     <li><button id="al-on" class="small">Turn it on</button> then switch on Glowmix.</li>
   </ol>
 </div>
+<div id="editor" class="sheet half" hidden role="dialog" aria-label="Make a look">
+  <div class="sheet-head"><h2 id="ed-title">Make your own look</h2><button class="x" data-close aria-label="Close">✕</button></div>
+  <p class="hint">The picture above shows your look as you type. New to shaders? Tap <b>Ask an AI</b>, paste into any AI chat with what you'd like ("rain on a window, drops on every beat"), then <b>Paste</b> its answer here.</p>
+  <div class="ed-row"><button id="ed-ai" class="small">🤖 Ask an AI</button><button id="ed-paste" class="small">📋 Paste</button></div>
+  <label class="label" for="ed-name">Name</label><input id="ed-name" maxlength="40" placeholder="My look">
+  <div class="label">Colours</div><div class="chips" id="ed-pal"></div>
+  <label class="label" for="ed-tags">How it follows the music, one per line (sound → picture)</label>
+  <textarea id="ed-tags" rows="3" placeholder="🥁 bass → the centre swells"></textarea>
+  <label class="label" for="ed-code">Shader (GLSL; see <a href="make-a-look.txt" target="_blank" rel="noopener">what you can use</a>)</label>
+  <textarea id="ed-code" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  <p id="ed-status" class="hint"></p>
+  <div class="ed-row"><button id="ed-save" class="small">Save</button><button id="ed-share" class="small">🔗 Share link</button><button id="ed-delete" class="small" hidden>Delete</button></div>
+</div>
 <div id="info" class="sheet wide" hidden role="dialog" aria-label="How it works">
   <div class="sheet-head"><h2 id="info-title">How it works</h2><button class="x" data-close aria-label="Close">✕</button></div>
   <div id="info-body" class="info-body"></div>

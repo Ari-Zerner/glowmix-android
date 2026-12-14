@@ -33,7 +33,7 @@ cat > "$SITE/vercel.json" <<'J'
 { "headers": [
   { "source": "/glowmix.apk", "headers": [{ "key": "Content-Type", "value": "application/vnd.android.package-archive" },
     { "key": "Content-Disposition", "value": "attachment; filename=Glowmix.apk" }, { "key": "Cache-Control", "value": "no-cache" }] },
-  { "source": "/(index.html|app.js|style.css|sound.js|clear.js|explain.js|looks.json|sw.js|manifest.json)?", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+  { "source": "/(index.html|app.js|style.css|sound.js|clear.js|explain.js|looks.json|sw.js|manifest.json|make-a-look.txt)?", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
   { "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "Referrer-Policy", "value": "no-referrer" }] }
 ] }
 J

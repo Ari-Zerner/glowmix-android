@@ -1,5 +1,5 @@
 // Glowmix "clear" looks: our own WebGL2 visuals where the link to the music is direct and readable.
-// One grammar everywhere: colour = pitch (pink = low notes, purple = middle, blue = high), size = loudness,
+// One grammar everywhere: colour = pitch (each look's palette, low to high), size = loudness,
 // a flash or a new ring = a beat. Each look is one fragment shader that may read the previous frame (uPrev)
 // for trails. Numbers come from GlowSound (sound.js).
 'use strict';
@@ -421,5 +421,24 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     quad();
   }
 
-  window.GlowClear = { LOOKS, PALETTES, words, colourTag, setPalette: (n) => { palOverride = PALETTES[n] ? n : null; }, init, show, render, look, setArt, get current() { return current; } };
+  // Looks people make (in the editor or from a shared link). Returns an error message, or null when it compiled.
+  const HEAD_LINES = HEAD.split('\n').length - 1;
+  function check(frag) {
+    if (!gl) return 'The picture isn\'t running yet.';
+    try { const pr = program(HEAD + frag); gl.deleteProgram(pr.p); return null; }
+    catch (e) {
+      // Report line numbers as the person sees them, without our header.
+      return String(e.message).replace(/^(shader|link): /, '').replace(/ERROR: 0:(\d+)/g, (m, n) => 'Line ' + Math.max(1, n - HEAD_LINES)).trim();
+    }
+  }
+  function addLook(l) {
+    const err = check(l.frag); if (err) return err;
+    const i = LOOKS.findIndex((x) => x.id === l.id);
+    if (i >= 0) LOOKS[i] = l; else LOOKS.push(l);
+    if (progs[l.id]) { gl.deleteProgram(progs[l.id].p); delete progs[l.id]; }
+    return null;
+  }
+  function removeLook(id) { const i = LOOKS.findIndex((x) => x.id === id); if (i >= 0 && LOOKS[i].mine) LOOKS.splice(i, 1); delete progs[id]; }
+
+  window.GlowClear = { LOOKS, PALETTES, palName: (id) => Object.keys(PALETTES).find((k) => PALETTES[k] === palOf(id)) || 'glow', check, addLook, removeLook, words, colourTag, setPalette: (n) => { palOverride = PALETTES[n] ? n : null; }, init, show, render, look, setArt, get current() { return current; } };
 })();
