@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """End-to-end tests of the Glowmix page in headless Chromium (WebGL via SwiftShader).
-Covers browser mode (start screen, demo, keys, favourites/hidden persisting across reloads) and Android mode with a
-stubbed GlowAudio bridge (audio reaching the visualizer, track titles, Back, swipes, settings). Usage: web_test.py"""
+Covers browser mode (start screen, demo beat, keys, both engines, look picker, how-it-works pages, favourites/hidden
+persisting across reloads) and Android mode with a stubbed GlowAudio bridge (audio reaching the visualizer, now playing
+with controls, Bluetooth delay, Back, swipes, settings). Usage: web_test.py"""
 import base64, functools, http.server, math, os, sys, threading
 from playwright.sync_api import sync_playwright
 
@@ -28,6 +29,9 @@ window.GlowAudio = {
   hasTrackAccess: () => !!window.__access,
   requestTrackAccess: () => window.__calls.push('access'),
   share: (u) => window.__calls.push('share:' + u),
+  nowPlaying: () => '',
+  control: (w) => { window.__calls.push('control:' + w); return true; },
+  audioRoute: () => window.__bt ? 'bluetooth' : 'local',
 };
 """ % SINE
 
@@ -50,7 +54,7 @@ def wait_frames(p, n=20):
 def canvas_lit(p):
     # The visualizer draws into WebGL; read back pixels to make sure it isn't a black screen.
     # Read inside a rAF queued after the render loop's, before the WebGL buffer is cleared.
-    return p.evaluate("""() => new Promise((res) => requestAnimationFrame(() => { const c = document.getElementById('c'); const t = document.createElement('canvas');
+    return p.evaluate("""() => new Promise((res) => requestAnimationFrame(() => { const c = document.getElementById(window.__glowmix.engine === 'clear' ? 'c2' : 'c'); const t = document.createElement('canvas');
       t.width = 64; t.height = 64; const x = t.getContext('2d'); x.drawImage(c, 0, 0, 64, 64);
       const d = x.getImageData(0, 0, 64, 64).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i+1] + d[i+2];
       res(s / (64*64)); }))""")
@@ -67,7 +71,34 @@ def browser_mode(b, url):
     check('browser: buttons show on first open, labelled', p.is_visible('#ui') and 'Love it' in p.inner_text('#b-fav') and 'Next' in p.inner_text('#b-next'))
     wait_frames(p, 30)
     first = p.evaluate('window.__glowmix.preset')
-    check('browser: a preset is loaded', bool(first))
+    check('browser: a look is loaded', bool(first))
+    check('browser: clear looks are the default', first.startswith('clear:') and p.evaluate('window.__glowmix.engine') == 'clear')
+    p.wait_for_function('window.__glowmix.beats > 2', timeout=30000)
+    check('browser: the demo beat is heard as beats', p.evaluate('window.__glowmix.beats') > 2)
+    lit = canvas_lit(p); check('browser: clear look draws', lit > 0.5, f'avg={lit:.1f}')
+    p.keyboard.press('l'); p.wait_for_timeout(300)
+    check('browser: L opens the look picker on Clear', p.is_visible('#picker') and p.locator('#pk-grid .pk').count() == 11)
+    p.click('#pk-tabs .chip:nth-child(2)'); p.wait_for_timeout(300)
+    check('browser: Dreamy tab lists the MilkDrop looks', p.locator('#pk-grid .pk').count() >= 245)
+    p.fill('#pk-search', 'bass'); p.wait_for_timeout(300)
+    n = p.locator('#pk-grid .pk').count(); check('browser: search finds looks by what moves them', 5 < n < 378, f'n={n}')
+    p.fill('#pk-search', ''); p.click('#pk-tabs .chip:nth-child(2)'); p.wait_for_timeout(200)
+    pick_name = p.evaluate("document.querySelector('#pk-grid .pk:nth-child(3) b').textContent")
+    p.click('#pk-grid .pk:nth-child(3) .pk-info'); p.wait_for_timeout(300)
+    check('browser: ⓘ opens How it works for that look', p.is_visible('#info') and p.inner_text('#info-title') == pick_name,
+          f"visible={p.is_visible('#info')} title={p.inner_text('#info-title')!r} want={pick_name!r}")
+    check('browser: Dreamy explainer shows the equations', 'How MilkDrop works' in p.text_content('#info-body') and p.locator('#info-body details').count() >= 1)
+    p.click('.info-actions button:has-text("Show this look")'); p.wait_for_timeout(500)
+    check('browser: Show this look switches to the Dreamy engine', p.evaluate('window.__glowmix.engine') == 'dreamy' and p.evaluate('window.__glowmix.name') == pick_name and not p.is_visible('#info'))
+    p.wait_for_timeout(1200)
+    lit = canvas_lit(p); check('browser: dreamy look draws', lit > 0.5, f'avg={lit:.1f}')
+    p.evaluate('document.activeElement.blur()'); p.keyboard.press('i'); p.wait_for_timeout(200)
+    check('browser: I explains the current look', p.is_visible('#info') and p.inner_text('#info-title') == pick_name)
+    p.keyboard.press('Escape')
+    p.evaluate("window.__glowmix.show('clear:bloom', 0)"); p.keyboard.press('i'); p.wait_for_timeout(200)
+    check('browser: clear explainer covers listening and the shader', 'How Glowmix listens' in p.text_content('#info-body') and 'Bass Bloom' == p.inner_text('#info-title'))
+    p.keyboard.press('Escape')
+    p.evaluate("window.__glowmix.show(%r, 0)" % first); p.wait_for_timeout(200)
     p.keyboard.press('ArrowRight'); p.wait_for_timeout(200)
     second = p.evaluate('window.__glowmix.preset')
     check('browser: → changes preset', second and second != first)
@@ -82,7 +113,7 @@ def browser_mode(b, url):
     check('browser: X hides and moves on', hid in p.evaluate("JSON.parse(localStorage.getItem('glowmix.hidden'))") and p.evaluate('window.__glowmix.preset') != hid)
     p.keyboard.press('s'); check('browser: S opens settings', p.is_visible('#sheet'))
     check('browser: counts shown', p.inner_text('#fav-count') == '1' and p.inner_text('#hidden-count') == '1')
-    check('browser: settings use words', 'Crowd favourites' in p.inner_text('#s-pack') and 'Only when I swipe' in p.inner_text('#s-interval'))
+    check('browser: settings use words', 'Clear: see the music' in p.inner_text('#s-pack') and 'Only when I swipe' in p.inner_text('#s-interval'))
     p.click("#s-pack .chip[data-value=fav]"); p.wait_for_timeout(200)
     check('browser: picked chip lights up', chip(p, 's-pack') == 'fav')
     check('browser: favourites-only pack plays the favourite', p.evaluate('window.__glowmix.preset') == first)
@@ -110,8 +141,12 @@ def android_mode(b, url):
     p.wait_for_function('window.__glowmix.energy > 40', timeout=10000)
     check('android: phone audio reaches the visualizer', p.evaluate('window.__glowmix.energy') > 40)
     check('android: tab capture not offered', not p.is_visible('#src-tab'))
-    p.evaluate("glowTrack('Dancing Queen', 'ABBA')")
-    check('android: track title shown', p.evaluate('window.__glowmix.track') == 'Dancing Queen — ABBA')
+    check('android: offers to show the song when access is missing', p.evaluate("!document.getElementById('np-allow').hidden"))
+    p.evaluate("window.__access = true; glowNowPlaying({title: 'Dancing Queen', artist: 'ABBA', app: 'Spotify', playing: true, art: ''})")
+    check('android: now playing shown', p.evaluate('window.__glowmix.track') == 'Dancing Queen — ABBA' and 'Spotify' in p.inner_text('#np-sub') if p.is_visible('#np') else p.evaluate('window.__glowmix.track') == 'Dancing Queen — ABBA')
+    p.evaluate("document.getElementById('np-toggle').click(); document.getElementById('np-next').click()")
+    check('android: play controls reach the player', 'control:toggle' in p.evaluate('window.__calls') and 'control:next' in p.evaluate('window.__calls'))
+    check('android: pause shows play', p.inner_text('#np-toggle') == '▶')
     a = p.evaluate('window.__glowmix.preset')
     p.mouse.move(330, 450); p.mouse.down(); p.mouse.move(90, 460, steps=5); p.mouse.up(); p.wait_for_timeout(200)
     check('android: swipe left = next preset', p.evaluate('window.__glowmix.preset') != a)
@@ -134,6 +169,10 @@ def android_mode(b, url):
     check('android: settings open', p.is_visible('#sheet'))
     p.click("#s-quality .chip[data-value=low]"); check('android: detail chip saves', p.evaluate("JSON.parse(localStorage.getItem('glowmix.quality'))") == 'low')
     check('android: sound source picker shown', p.is_visible('#android-src') and not p.is_visible('#src-row'))
+    check('android: speaker delay defaults to automatic', chip(p, 's-delay') == 'auto')
+    p.evaluate('window.__bt = true'); p.wait_for_timeout(5600)
+    check('android: Bluetooth noticed', 'Bluetooth' in p.inner_text('#s-delay'))
+    p.evaluate('window.__access = false; glowAccessChanged()')
     check('android: titles hint asks for access', p.is_visible('#titles-hint'))
     p.click('#grant-titles'); check('android: Allow opens access screen', 'access' in p.evaluate('window.__calls'))
     p.click('#share-link'); check('android: share uses the app', any(c.startswith('share:') for c in p.evaluate('window.__calls')))

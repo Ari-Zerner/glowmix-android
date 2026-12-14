@@ -1,12 +1,17 @@
-// Glowmix: Butterchurn (Milkdrop in WebGL) fed by either the Android app's output-mix capture (window.GlowAudio)
-// or, in a browser, a captured tab / the microphone.
+// Glowmix: two kinds of looks fed by one sound analysis.
+//   Clear looks (clear.js): our own WebGL visuals with a direct link to the music (bars, scope, bass bloom…).
+//   Dreamy looks: MilkDrop presets run by Butterchurn.
+// Sound comes from the Android app's output-mix capture (window.GlowAudio) or, in a browser, a shared tab or the
+// microphone; or a built-in demo beat.
 'use strict';
 
 const $ = (id) => document.getElementById(id);
 const ANDROID = typeof window.GlowAudio !== 'undefined';
 const FFT = 1024;
-const BLEND = 2.7;            // seconds of crossfade between presets
+const BLEND = 2.7;            // seconds of crossfade between Dreamy looks
+const ENGINE_FADE = 800;      // ms of crossfade between the two engines
 const UI_HIDE_MS = 3500;
+const S = window.GlowSound, CL = window.GlowClear;
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem('glowmix.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -14,19 +19,24 @@ const store = {
 };
 const settings = {
   interval: store.get('interval', 20),
-  pack: store.get('pack', 'best'),
+  pack: store.get('pack2', 'clear'),
   quality: store.get('quality', 'mid'),
   gain: store.get('gain', 1),
+  delay: store.get('delay', 'auto'),
   titles: store.get('titles', true),
   captions: store.get('captions', true),
   asource: store.get('asource', 'phone'),
 };
+const STORE_KEY = { pack: 'pack2' };
 let favs = new Set(store.get('favs', []));
 let hidden = new Set(store.get('hidden', []));
 
 function log(...a) { console.log('[glowmix]', ...a); }
 
-// ---------- presets ----------
+// ---------- looks ----------
+// A look id is "clear:<id>" for our own looks, or a MilkDrop preset's name.
+const isClear = (id) => typeof id === 'string' && id.startsWith('clear:');
+const clearIds = CL.LOOKS.map((l) => 'clear:' + l.id);
 const lib = (g) => { const m = window[g]; if (!m) return {}; const c = m.default || m; return c.getPresets ? c.getPresets() : {}; };
 let allPresets = {};
 let bestNames = [];
@@ -35,16 +45,21 @@ function loadPresetLibs() {
   allPresets = Object.assign({}, extra2, extra, base);
   bestNames = Object.keys(Object.assign({}, base, extra));
 }
-function pool() {
-  let names;
-  if (settings.pack === 'fav') names = [...favs].filter((n) => allPresets[n]);
-  else names = settings.pack === 'all' ? Object.keys(allPresets) : bestNames.slice();
-  names = names.filter((n) => !hidden.has(n));
-  if (!names.length) names = Object.keys(allPresets).filter((n) => !hidden.has(n));
-  if (!names.length) names = Object.keys(allPresets);
-  return names;
+const exists = (id) => isClear(id) ? clearIds.includes(id) : !!allPresets[id];
+function packIds(pack) {
+  if (pack === 'clear') return clearIds.slice();
+  if (pack === 'best') return bestNames.slice();
+  if (pack === 'mix') return clearIds.concat(bestNames);
+  if (pack === 'fav') return [...favs].filter(exists);
+  return clearIds.concat(Object.keys(allPresets));
 }
-// Shuffle bag: every preset in the pool once before any repeats; history for "previous".
+function pool() {
+  let ids = packIds(settings.pack).filter((n) => !hidden.has(n));
+  if (!ids.length) ids = clearIds.concat(Object.keys(allPresets)).filter((n) => !hidden.has(n));
+  if (!ids.length) ids = clearIds.slice();
+  return ids;
+}
+// Shuffle bag: every look in the pool once before any repeats; history for Back.
 let bag = [], history = [], histPos = -1, current = null;
 function nextFromBag() {
   const p = pool();
@@ -58,16 +73,20 @@ function nextFromBag() {
 }
 
 // ---------- names ----------
-// looks.json gives each preset a plain name for what you see, and what in the music moves it (tools/looks/).
+// looks.json gives each preset a plain name, what in the music moves it, and its thumbnail (tools/looks/).
 let looks = {};
-fetch('looks.json').then((r) => r.ok ? r.json() : {}).then((j) => { looks = j || {}; if (current) describe(current, false); }).catch(() => {});
+fetch('looks.json').then((r) => r.ok ? r.json() : {}).then((j) => { looks = j || {}; if (current) describe(current, false); if (!$('picker').hidden) renderPicker(); }).catch(() => {});
 const BAND = { beat: ['💥', 'beat'], bass: ['🥁', 'bass'], mid: ['🎹', 'mids'], treb: ['✨', 'highs'] };
 const EFFECT = { zoom: 'zooms', spin: 'spins', shapes: 'shapes', ribbons: 'ribbons', glow: 'glow', colour: 'colours', drift: 'drifts',
   sway: 'sways', stretch: 'stretches', waveform: 'wave', border: 'frame', trails: 'trails', echo: 'echo', grid: 'grid', wobble: 'wobbles' };
-function lookName(n) { return (looks[n] && looks[n].n) || n.replace(/^[_$\s]+/, '').replace(/^.*? - /, ''); }
-function reactTags(n) {
+function lookName(id) {
+  if (isClear(id)) { const l = CL.look(id.slice(6)); return l ? l.name : id; }
+  return (looks[id] && looks[id].n) || id.replace(/^[_$\s]+/, '').replace(/^.*? - /, '');
+}
+function reactTags(id) {
+  if (isClear(id)) { const l = CL.look(id.slice(6)); return l ? l.tags.slice() : []; }
   const byBand = new Map();   // one tag per band: "💥 beat → shapes, ribbons"
-  for (const [band, eff] of (looks[n] && looks[n].r) || []) byBand.set(band, [...(byBand.get(band) || []), EFFECT[eff] || eff]);
+  for (const [band, eff] of (looks[id] && looks[id].r) || []) byBand.set(band, [...(byBand.get(band) || []), EFFECT[eff] || eff]);
   return [...byBand].map(([band, effs]) => {
     if (band === 'sound') return '〰 draws the sound';
     if (band === 'none') return '🌊 moves by itself';
@@ -76,48 +95,65 @@ function reactTags(n) {
   });
 }
 let captionTimer = 0;
-function describe(n, announce) {
-  $('preset-name').textContent = lookName(n);
-  $('preset-name').title = n;   // the preset's original name, on hover
-  const tags = reactTags(n);
-  $('reacts').innerHTML = ''; for (const t of tags) { const s = document.createElement('span'); s.textContent = t; $('reacts').appendChild(s); }
-  if (announce && settings.captions && $('ui').hidden && started) {
-    const c = $('caption'); c.innerHTML = ''; const b = document.createElement('b'); b.textContent = lookName(n); c.appendChild(b);
-    if (tags.length) { const sp = document.createElement('span'); sp.textContent = tags.join('  ·  '); c.appendChild(sp); }
-    c.hidden = false; c.classList.add('on'); clearTimeout(captionTimer);
-    captionTimer = setTimeout(() => { c.classList.remove('on'); setTimeout(() => (c.hidden = !c.classList.contains('on')), 400); }, 3200);
-  }
-  window.__glowmix.name = lookName(n); window.__glowmix.tags = tags;
+function caption(build, ms = 3200) {
+  const c = $('caption'); c.innerHTML = ''; build(c);
+  c.hidden = false; c.classList.add('on'); clearTimeout(captionTimer);
+  captionTimer = setTimeout(() => { c.classList.remove('on'); setTimeout(() => (c.hidden = !c.classList.contains('on')), 400); }, ms);
+}
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+function describe(id, announce) {
+  $('preset-name').textContent = lookName(id);
+  $('preset-name').title = isClear(id) ? '' : id;
+  const tags = reactTags(id);
+  $('reacts').innerHTML = ''; for (const t of tags) $('reacts').appendChild(el('span', t));
+  if (announce && settings.captions && $('ui').hidden && started)
+    caption((c) => { c.appendChild(el('b', lookName(id))); if (tags.length) c.appendChild(el('span', tags.join('  ·  '))); });
+  window.__glowmix.name = lookName(id); window.__glowmix.tags = tags;
 }
 
-// ---------- visualizer ----------
-const canvas = $('c');
+// ---------- engines ----------
+const canvas = $('c'), canvas2 = $('c2');
 let audioCtx = null, viz = null, lastSwitch = 0, started = false;
+let engine = null, engineSwitchT = -1e9;   // 'clear' | 'dreamy'
 const qualityRatio = () => ({ low: 0.6, mid: 1, high: Math.min(window.devicePixelRatio || 1, 2) })[settings.quality] || 1;
 
 function size() {
   const w = window.innerWidth, h = window.innerHeight, r = qualityRatio();
-  canvas.width = Math.round(w * r); canvas.height = Math.round(h * r);
+  for (const c of [canvas, canvas2]) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
   if (viz) viz.setRendererSize(canvas.width, canvas.height, { pixelRatio: 1, textureRatio: 1 });
 }
-
 function createViz() {
   audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
   const bc = window.butterchurn.default || window.butterchurn;
   size();
   viz = bc.createVisualizer(audioCtx, canvas, { width: canvas.width, height: canvas.height, pixelRatio: 1, textureRatio: 1 });
+  CL.init(canvas2);
+}
+function setEngine(e) {
+  if (engine === e) return false;
+  engine = e; engineSwitchT = performance.now();
+  canvas.classList.toggle('off', e !== 'dreamy'); canvas2.classList.toggle('off', e !== 'clear');
+  return true;
 }
 
-function show(name, blend = BLEND, record = true) {
-  if (!viz || !allPresets[name]) return;
-  viz.loadPreset(allPresets[name], blend);
-  current = name; lastSwitch = performance.now();
-  (window.__glowmix.log = window.__glowmix.log || []).push((record ? 'show ' : 'hist ') + name.slice(0, 20));
-  if (record) { history = history.slice(0, histPos + 1); history.push(name); if (history.length > 200) history.shift(); histPos = history.length - 1; }
-  describe(name, blend > 0);
+function show(id, blend = BLEND, record = true) {
+  if (!viz || !exists(id)) return;
+  const t = performance.now();
+  if (isClear(id)) {
+    const changed = setEngine('clear');
+    CL.show(id.slice(6), t, !changed && blend > 0);
+  } else {
+    const changed = setEngine('dreamy');
+    viz.loadPreset(allPresets[id], changed ? 0 : blend);
+  }
+  current = id; lastSwitch = t;
+  (window.__glowmix.log = window.__glowmix.log || []).push((record ? 'show ' : 'hist ') + id.slice(0, 20));
+  if (record) { history = history.slice(0, histPos + 1); history.push(id); if (history.length > 200) history.shift(); histPos = history.length - 1; }
+  describe(id, blend > 0);
   updateFav();
-  store.set('last', name);
-  window.__glowmix.preset = name;
+  store.set('last', id);
+  window.__glowmix.preset = id;
+  if (!$('info').hidden) openInfo(id);
 }
 function next() {
   if (histPos < history.length - 1) { histPos++; show(history[histPos], BLEND, false); }
@@ -128,39 +164,64 @@ function prev() {
 }
 
 // ---------- audio ----------
-// Android: GlowAudio.waveform() returns base64 of the latest 8-bit unsigned waveform (128 = silence) from
-// android.media.audiofx.Visualizer on the output mix, so Spotify, YouTube and Bluetooth output all work.
-const wave = new Uint8Array(FFT);
-const levels = { timeByteArray: wave, timeByteArrayL: wave, timeByteArrayR: wave };
-let quietSince = performance.now(), quietHintShown = false, lastEnergy = 0;
+// Every source ends up as one 8-bit waveform (128 = silence) per frame: GlowSound analyses it for the clear looks,
+// and Butterchurn gets the same samples (scaled by the Gentle/Wild slider).
+const raw = new Uint8Array(FFT), forViz = new Uint8Array(FFT);
+const levels = { timeByteArray: forViz, timeByteArrayL: forViz, timeByteArrayR: forViz };
+let quietSince = performance.now(), quietHintShown = false, demo = false;
 
-function readAndroid() {
+function readAndroid(out) {
   let b64 = '';
   try { b64 = window.GlowAudio.waveform(); } catch (e) { b64 = ''; }
-  if (!b64) { wave.fill(128); return; }
+  if (!b64) { out.fill(128); return; }
   const s = atob(b64), n = s.length;
-  const g = settings.gain;
+  for (let i = 0; i < FFT; i++) out[i] = s.charCodeAt(Math.floor(i * n / FFT));
+}
+
+// Demo beat: 120 bpm kick, snare, hats, a bass line and an arpeggio, synthesised on the fly.
+function noise(x) { const s = Math.sin(x * 12.9898) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; }
+function demoWave(t, out) {
+  const beat = 0.5, RATE = 48000, base = t / 1000;
+  const bassNotes = [55, 55, 65.41, 49], arp = [440, 554.37, 659.25, 880, 659.25, 554.37];
   for (let i = 0; i < FFT; i++) {
-    const v = s.charCodeAt(Math.floor(i * n / FFT)) - 128;
-    wave[i] = Math.max(0, Math.min(255, 128 + v * g));
+    const tt = base + i / RATE, n = Math.floor(tt / beat), ph = tt - n * beat;
+    let v = Math.sin(2 * Math.PI * (48 * ph + 2.2 * (1 - Math.exp(-ph * 28)))) * Math.exp(-ph * 7) * 0.8;   // kick
+    if (n % 2 === 1) v += (noise(tt * 9000) * 0.4 + Math.sin(2 * Math.PI * 190 * ph) * 0.25) * Math.exp(-ph * 14);   // snare
+    const ph2 = (tt + beat / 2) % beat; v += noise(tt * 17000) * Math.exp(-ph2 * 45) * 0.18;   // hats
+    const bn = bassNotes[Math.floor(tt / (beat * 4)) % 4]; v += Math.sin(2 * Math.PI * bn * tt) * 0.3 * (0.55 + 0.45 * Math.exp(-ph * 3));
+    const q = beat / 4, an = Math.floor(tt / q), aph = tt - an * q;
+    v += Math.sin(2 * Math.PI * arp[an % arp.length] * tt) * Math.exp(-aph * 9) * 0.14 * (0.6 + 0.4 * Math.sin(tt * 0.4));
+    out[i] = Math.max(0, Math.min(255, 128 + v * 80));
   }
 }
 
-let gainNode = null, srcNode = null, mediaStream = null, sourceName = '';
+// Holding the picture back for slow (Bluetooth) speakers: a short history of waveforms; play the one from DELAY ms ago.
+const ring = Array.from({ length: 48 }, () => ({ t: -1e9, w: new Uint8Array(FFT).fill(128) }));
+let ringPos = 0, btRoute = false;
+function delayMs() { return settings.delay === 'auto' ? (btRoute ? 200 : 0) : +settings.delay || 0; }
+function delayed(t) {
+  ringPos = (ringPos + 1) % ring.length; ring[ringPos].t = t; ring[ringPos].w.set(raw);
+  const d = delayMs();
+  if (!d) return raw;
+  let best = null;
+  for (const r of ring) if (r.t <= t - d && (!best || r.t > best.t)) best = r;
+  return best ? best.w : ring[(ringPos + 1) % ring.length].w;
+}
+
+let srcNode = null, analyser = null, mediaStream = null, sourceName = '';
 function connectStream(stream, name) {
   disconnectStream();
-  mediaStream = stream; sourceName = name;
+  mediaStream = stream; sourceName = name; demo = false;
   srcNode = audioCtx.createMediaStreamSource(stream);
-  gainNode = audioCtx.createGain(); gainNode.gain.value = settings.gain;
-  srcNode.connect(gainNode);
-  viz.connectAudio(gainNode);
+  analyser = audioCtx.createAnalyser(); analyser.fftSize = FFT;
+  srcNode.connect(analyser);
   stream.getTracks().forEach((t) => t.addEventListener('ended', () => { if (mediaStream === stream) { disconnectStream(); toast('Audio sharing stopped'); if (!ANDROID) openStart(); } }));
   $('src-name').textContent = name;
 }
 function disconnectStream() {
-  if (gainNode && viz) { try { viz.disconnectAudio(gainNode); } catch {} }
+  if (srcNode) { try { srcNode.disconnect(); } catch {} }
   if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
-  srcNode = gainNode = mediaStream = null;
+  srcNode = analyser = mediaStream = null;
 }
 async function useTab() {
   // Chrome needs video in the request; we drop it right away and keep only the audio.
@@ -179,30 +240,43 @@ let frames = 0;
 function frame(t) {
   requestAnimationFrame(frame);
   if (!viz) return;
-  if (ANDROID && !mediaStream) { readAndroid(); viz.render({ audioLevels: levels }); }
-  else viz.render();
+  if (analyser) analyser.getByteTimeDomainData(raw);
+  else if (demo) demoWave(t, raw);
+  else if (ANDROID) readAndroid(raw);
+  else raw.fill(128);
+  const w = delayed(t);
+  S.gain = settings.gain;
+  S.update(w, t);
+  const g = settings.gain;
+  for (let i = 0; i < FFT; i++) forViz[i] = Math.max(0, Math.min(255, 128 + (w[i] - 128) * g));
+  const fading = t - engineSwitchT < ENGINE_FADE + 100;
+  if (engine === 'dreamy' || fading) viz.render({ audioLevels: levels });
+  if (engine === 'clear' || fading) CL.render(S, t);
   frames++; window.__glowmix.frames = frames;
-  if (ANDROID && !mediaStream && (frames & 7) === 0) {
-    let e = 0; for (let i = 0; i < FFT; i += 8) e += Math.abs(wave[i] - 128);
-    lastEnergy = e; window.__glowmix.energy = e;
-    if (e > 40) { quietSince = t; }
-    else if (!quietHintShown && t - quietSince > 12000 && started) { quietHintShown = true; toast('No sound yet. Play something in Spotify.'); }
+  if ((frames & 7) === 0) {
+    let e = 0; for (let i = 0; i < FFT; i += 8) e += Math.abs(raw[i] - 128);
+    window.__glowmix.energy = e; window.__glowmix.beats = S.beats;
+    if (e > 40) quietSince = t;
+    else if (ANDROID && !mediaStream && !quietHintShown && t - quietSince > 12000 && started) { quietHintShown = true; toast('No sound yet. Play something in Spotify.'); }
   }
-  if (settings.interval > 0 && t - lastSwitch > settings.interval * 1000) next();
+  // Change look on a beat once the time is up (or 4 s later if no beat comes), so changes land with the music.
+  const due = settings.interval > 0 && t - lastSwitch > settings.interval * 1000;
+  if (due && (S.onBeat || t - lastSwitch > settings.interval * 1000 + 4000)) next();
 }
 
 // ---------- UI ----------
 let uiTimer = 0;
+const anySheet = () => !$('sheet').hidden || !$('picker').hidden || !$('info').hidden;
 function showUI(ms = UI_HIDE_MS) {
   $('ui').hidden = false; $('ui').classList.add('on'); $('caption').classList.remove('on'); $('caption').hidden = true;
   clearTimeout(uiTimer);
   uiTimer = setTimeout(hideUI, ms);
 }
-function hideUI() { if (!$('sheet').hidden) return; $('ui').classList.remove('on'); setTimeout(() => { if (!$('ui').classList.contains('on')) $('ui').hidden = true; }, 300); }
+function hideUI() { if (anySheet()) return; $('ui').classList.remove('on'); setTimeout(() => { if (!$('ui').classList.contains('on')) $('ui').hidden = true; }, 300); }
 let toastTimer = 0;
 function toast(msg, ms = 3000) {
-  const el = $('toast'); el.textContent = msg; el.hidden = false; el.classList.add('on');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.classList.remove('on'); setTimeout(() => (el.hidden = !el.classList.contains('on')), 300); }, ms);
+  const e = $('toast'); e.textContent = msg; e.hidden = false; e.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { e.classList.remove('on'); setTimeout(() => (e.hidden = !e.classList.contains('on')), 300); }, ms);
 }
 function setBtn(id, icon, label) { const b = $(id); b.querySelector('i').textContent = icon; b.querySelector('b').textContent = label; }
 function updateFav() { const f = favs.has(current); setBtn('b-fav', f ? '♥' : '♡', f ? 'Loved' : 'Love it'); $('b-fav').classList.toggle('lit', f); }
@@ -210,9 +284,9 @@ function updateFav() { const f = favs.has(current); setBtn('b-fav', f ? '♥' : 
 function updateCycle() { const on = settings.interval > 0; setBtn('b-cycle', on ? '⏸' : '▶️', on ? 'Hold' : 'Keep changing'); $('b-cycle').classList.toggle('lit', !on); }
 function counts() { $('fav-count').textContent = favs.size; $('hidden-count').textContent = hidden.size; renderChips(); }
 
-function toggleFav() {
-  if (!current) return;
-  if (favs.has(current)) { favs.delete(current); toast('No longer loved'); } else { favs.add(current); toast('♥ Loved. Find your loved looks in Settings'); }
+function toggleFav(id = current) {
+  if (!id) return;
+  if (favs.has(id)) { favs.delete(id); toast('No longer loved'); } else { favs.add(id); toast('♥ Loved. Find your loved looks under Looks'); }
   store.set('favs', [...favs]); updateFav(); counts();
 }
 function hideCurrent() {
@@ -227,47 +301,145 @@ function toggleCycle() {
   store.set('interval', settings.interval); updateCycle(); renderChips();
 }
 
-function openSheet() { $('sheet').hidden = false; $('sheet-bg').hidden = false; clearTimeout(uiTimer); counts(); refreshTitlesHint(); }
-function closeSheet() { $('sheet').hidden = true; $('sheet-bg').hidden = true; showUI(); }
+function openSheet(id) {
+  for (const s of ['sheet', 'picker', 'info']) $(s).hidden = s !== id;
+  $('sheet-bg').hidden = false; clearTimeout(uiTimer);
+  if (id === 'sheet') { counts(); refreshTitlesHint(); }
+}
+function closeSheet() { for (const s of ['sheet', 'picker', 'info']) $(s).hidden = true; $('sheet-bg').hidden = true; showUI(); }
 // Android Back: returns true if the page used it (closed something).
 window.glowBack = function () {
-  if (!$('sheet').hidden) { closeSheet(); return true; }
+  if (!$('info').hidden && infoFrom === 'picker') { openPicker(); return true; }
+  if (anySheet()) { closeSheet(); return true; }
   if (!$('ui').hidden) { $('ui').classList.remove('on'); $('ui').hidden = true; return true; }
   return false;
 };
 
-function refreshTitlesHint() {
-  const h = $('titles-hint');
-  if (ANDROID && settings.titles && window.GlowAudio.hasTrackAccess && !window.GlowAudio.hasTrackAccess()) {
-    h.hidden = false; h.innerHTML = 'Song titles need notification access. <a href="#" id="grant-titles">Allow it</a>';
-    $('grant-titles').onclick = (e) => { e.preventDefault(); window.GlowAudio.requestTrackAccess(); };
-  } else if (!ANDROID && settings.titles) {
-    h.hidden = false; h.textContent = 'In a browser, titles show only when the page can see them (not for a shared tab).';
-  } else h.hidden = true;
+// ---------- look picker ----------
+let pickTab = null;
+const TABS = () => [['clear', `Clear (${clearIds.length})`], ['best', `Dreamy (${bestNames.length})`], ['fav', `♥ Loved (${favs.size})`], ['all', `Everything (${clearIds.length + Object.keys(allPresets).length})`]];
+function openPicker() {
+  if (!pickTab) pickTab = isClear(current) ? 'clear' : favs.has(current) ? 'fav' : 'best';
+  openSheet('picker'); renderPicker();
+  const cur = $('pk-grid').querySelector('.on'); if (cur) cur.scrollIntoView({ block: 'center' });
+}
+function thumbStyle(id) {
+  if (isClear(id)) { const i = clearIds.indexOf(id), n = clearIds.length;
+    return `background-image:url(clear-thumbs.jpg);background-size:${n * 100}% 100%;background-position:${n > 1 ? i / (n - 1) * 100 : 0}% 0`; }
+  const t = looks[id] && looks[id].t; if (t == null) return '';
+  const cols = 20, rows = Math.ceil(Object.keys(allPresets).length / cols) || 19;
+  return `background-image:url(thumbs.jpg);background-size:${cols * 100}% ${rows * 100}%;background-position:${(t % cols) / (cols - 1) * 100}% ${Math.floor(t / cols) / (rows - 1) * 100}%`;
+}
+function renderPicker() {
+  const box = $('pk-tabs'); box.innerHTML = '';
+  const q = $('pk-search').value.trim().toLowerCase();
+  for (const [v, text] of TABS()) {
+    const b = el('button', text, 'chip' + (pickTab === v && !q ? ' on' : '')); b.type = 'button';
+    b.onclick = () => { pickTab = v; $('pk-search').value = ''; renderPicker(); $('pk-grid').scrollTop = 0; };
+    box.appendChild(b);
+  }
+  let ids = q ? clearIds.concat(Object.keys(allPresets)) : packIds(pickTab);
+  if (q) ids = ids.filter((id) => (lookName(id) + ' ' + reactTags(id).join(' ') + (isClear(id) ? ' clear' : ' ' + id)).toLowerCase().includes(q));
+  if (!q && pickTab !== 'clear') ids.sort((a, b) => (isClear(b) - isClear(a)) || lookName(a).localeCompare(lookName(b)));
+  const grid = $('pk-grid'); grid.innerHTML = '';
+  if (!ids.length) grid.appendChild(el('p', pickTab === 'fav' && !q ? 'Nothing loved yet: tap ♡ Love it on looks you like.' : 'No looks match.', 'hint'));
+  const frag = document.createDocumentFragment();
+  for (const id of ids) {
+    const card = el('div', null, 'pk' + (id === current ? ' on' : '') + (hidden.has(id) ? ' gone' : ''));
+    const pickBtn = el('button', null, 'pk-pick'); pickBtn.type = 'button';
+    const th = el('span', null, 'th'); th.setAttribute('style', thumbStyle(id));
+    if (favs.has(id)) th.appendChild(el('i', '♥', 'heart'));
+    pickBtn.append(th, el('b', lookName(id)), el('small', reactTags(id)[0] || ''));
+    pickBtn.onclick = () => { if (hidden.has(id)) { hidden.delete(id); store.set('hidden', [...hidden]); } show(id); closeSheet(); };
+    const info = el('button', 'ⓘ', 'pk-info'); info.type = 'button'; info.setAttribute('aria-label', 'How ' + lookName(id) + ' works');
+    info.onclick = () => openInfo(id, 'picker');
+    card.append(pickBtn, info); frag.appendChild(card);
+  }
+  grid.appendChild(frag);
+}
+$('pk-search').addEventListener('input', renderPicker);
+
+// ---------- how it works ----------
+let infoFrom = null, infoId = null;
+function openInfo(id = current, from = null) {
+  if (!id) return;
+  if (from !== null || $('info').hidden) infoFrom = from;
+  infoId = id;
+  $('info-title').textContent = lookName(id);
+  const body = $('info-body');
+  const L = isClear(id) ? CL.look(id.slice(6)) : null;
+  body.innerHTML = (L ? window.GlowExplain.clear(L) : window.GlowExplain.dreamy(id, allPresets[id] || {}, { tags: reactTags(id) }));
+  const bar = el('div', null, 'info-actions');
+  if (id !== current) { const b = el('button', '▶ Show this look', 'small'); b.onclick = () => { show(id); closeSheet(); }; bar.appendChild(b); }
+  const f = el('button', favs.has(id) ? '♥ Loved' : '♡ Love it', 'small'); f.onclick = () => { toggleFav(id); f.textContent = favs.has(id) ? '♥ Loved' : '♡ Love it'; };
+  bar.appendChild(f);
+  if (infoFrom === 'picker') { const b = el('button', '‹ All looks', 'small'); b.onclick = openPicker; bar.prepend(b); }
+  body.prepend(bar);
+  openSheet('info'); body.scrollTop = 0;
 }
 
-// Called by the Android app when the playing track changes.
-let lastTrack = '';
-window.glowTrack = function (title, artist) {
-  const label = [title, artist].filter(Boolean).join(' — ');
-  if (!label || label === lastTrack) return;
-  lastTrack = label;
-  $('track-name').textContent = label;
-  window.__glowmix.track = label;
-  if (settings.titles && viz && started) { try { viz.launchSongTitleAnim(label); } catch {} }
+// ---------- now playing (Android) ----------
+let np = null, lastTrackKey = '';
+window.glowNowPlaying = function (o) {
+  np = o && o.title ? o : null;
+  $('np').hidden = !np;
+  if (!np) { refreshAllow(); return; }
+  $('np-title').textContent = np.title;
+  $('np-sub').textContent = [np.artist, np.app].filter(Boolean).join(' · ');
+  if (np.art) { $('np-art').src = np.art; $('np-art').hidden = false; } else $('np-art').hidden = true;
+  $('np-ctl').hidden = !(ANDROID && window.GlowAudio.control);
+  $('np-toggle').textContent = np.playing ? '⏸' : '▶';
+  $('np-toggle').setAttribute('aria-label', np.playing ? 'Pause' : 'Play');
+  refreshAllow();
+  const key = np.title + '|' + np.artist;
+  window.__glowmix.track = np.title + (np.artist ? ' — ' + np.artist : '');
+  if (key !== lastTrackKey) { const first = !lastTrackKey; lastTrackKey = key; if (!first) announceTrack(); }
 };
-window.glowAccessChanged = refreshTitlesHint;
+function announceTrack() {
+  if (!settings.titles || !started || !np || !$('ui').hidden) return;
+  if (engine === 'dreamy') { try { viz.launchSongTitleAnim(np.title + (np.artist ? ' — ' + np.artist : '')); } catch {} return; }
+  caption((c) => {
+    c.classList.add('song');
+    if (np.art) { const i = el('img'); i.src = np.art; i.alt = ''; c.appendChild(i); }
+    const d = el('div'); d.append(el('b', '♪ ' + np.title), el('span', np.artist || '')); c.appendChild(d);
+  }, 4500);
+}
+function control(what) {
+  if (!ANDROID || !window.GlowAudio.control) return;
+  const ok = window.GlowAudio.control(what);
+  if (!ok) toast('Nothing is playing');
+  else if (what === 'toggle' && np) { np.playing = !np.playing; $('np-toggle').textContent = np.playing ? '⏸' : '▶'; }
+}
+$('np-prev').onclick = () => { control('prev'); showUI(); };
+$('np-next').onclick = () => { control('next'); showUI(); };
+$('np-toggle').onclick = () => { control('toggle'); showUI(); };
+function hasAccess() { try { return !window.GlowAudio.hasTrackAccess || window.GlowAudio.hasTrackAccess(); } catch { return true; } }
+function refreshAllow() { $('np-allow').hidden = !(ANDROID && !np && !hasAccess()); }
+$('np-allow').onclick = () => { try { window.GlowAudio.requestTrackAccess(); } catch {} };
 
-// Gestures: tap toggles controls, horizontal swipe changes preset.
+function refreshTitlesHint() {
+  const h = $('titles-hint');
+  if (ANDROID && settings.titles && !hasAccess()) {
+    h.hidden = false; h.innerHTML = 'Song titles and play controls need notification access. <a href="#" id="grant-titles">Allow it</a>';
+    $('grant-titles').onclick = (e) => { e.preventDefault(); window.GlowAudio.requestTrackAccess(); };
+  } else if (!ANDROID && settings.titles) {
+    h.hidden = false; h.textContent = 'In a browser, Glowmix can\'t see song titles; the Android app shows them and adds play controls.';
+  } else h.hidden = true;
+}
+window.glowAccessChanged = () => { refreshTitlesHint(); refreshAllow(); };
+
+// Gestures: tap toggles controls, horizontal swipe changes look.
 let down = null;
-canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
-canvas.addEventListener('pointerup', (e) => {
-  if (!down) return;
-  const dx = e.clientX - down.x, dy = e.clientY - down.y; down = null;
-  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { dx < 0 ? next() : prev(); showUI(); return; }
-  if (Math.abs(dx) < 12 && Math.abs(dy) < 12) { if ($('ui').hidden) showUI(); else hideUI(); }
-});
-document.addEventListener('mousemove', () => { if (!ANDROID && started && $('sheet').hidden) showUI(); });
+for (const c of [canvas, canvas2]) {
+  c.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  c.addEventListener('pointerup', (e) => {
+    if (!down) return;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y; down = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { dx < 0 ? next() : prev(); showUI(); return; }
+    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) { if ($('ui').hidden) showUI(); else hideUI(); }
+  });
+}
+document.addEventListener('mousemove', () => { if (!ANDROID && started && !anySheet()) showUI(); });
 $('ui').addEventListener('pointerdown', () => showUI());
 
 $('b-next').onclick = () => { next(); showUI(); };
@@ -275,26 +447,31 @@ $('e-next').onclick = () => { next(); showUI(); };
 $('e-prev').onclick = () => { prev(); showUI(); };
 $('b-prev').onclick = () => { prev(); showUI(); };
 $('b-fav').onclick = () => { toggleFav(); showUI(); };
-$('b-hide').onclick = () => { hideCurrent(); showUI(); };
+$('b-hide').onclick = () => { hideCurrent(); };
 $('b-cycle').onclick = () => { toggleCycle(); showUI(); };
-$('b-menu').onclick = openSheet;
+$('b-info').onclick = () => openInfo(current, null);
+$('b-looks').onclick = openPicker;
+$('look-btn').onclick = openPicker;
+$('b-menu').onclick = () => openSheet('sheet');
 $('b-full').onclick = toggleFull;
-$('sheet-close').onclick = closeSheet;
+document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = closeSheet));
 $('sheet-bg').onclick = closeSheet;
 function toggleFull() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
 
 document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || !started) return;
   const k = e.key;
+  if (k === 'Escape') { if (anySheet()) closeSheet(); return; }
   if (k === 'ArrowRight' || k === ' ') { next(); e.preventDefault(); }
   else if (k === 'ArrowLeft') prev();
   else if (k === 'f' || k === 'F') toggleFav();
   else if (k === 'x' || k === 'X') hideCurrent();
   else if (k === 'c' || k === 'C') toggleCycle();
   else if (k === 'Enter') toggleFull();
-  else if (k === 's' || k === 'S') { $('sheet').hidden ? openSheet() : closeSheet(); }
+  else if (k === 'l' || k === 'L') { $('picker').hidden ? openPicker() : closeSheet(); }
+  else if (k === 'i' || k === 'I') { $('info').hidden ? openInfo() : closeSheet(); }
+  else if (k === 's' || k === 'S') { $('sheet').hidden ? openSheet('sheet') : closeSheet(); }
   else if (k === 'h' || k === 'H') { $('ui').hidden ? showUI() : hideUI(); }
-  else if (k === 'Escape' && !$('sheet').hidden) closeSheet();
 });
 
 // Settings controls: tappable chips, each saying in words what it does.
@@ -303,32 +480,33 @@ const label = (opts, v) => (opts.find((o) => o[0] === v) || [v, String(v)])[1];
 const CHIPS = {
   's-interval': { key: 'interval', opts: () => INTERVALS,
     after: () => { lastSwitch = performance.now(); if (settings.interval) lastInterval = settings.interval; updateCycle(); } },
-  's-pack': { key: 'pack', opts: () => [['best', `Crowd favourites (${bestNames.length})`], ['all', `All of them (${Object.keys(allPresets).length})`], ['fav', `Just my loved ones (${favs.size})`]],
+  's-pack': { key: 'pack', opts: () => [['clear', `Clear: see the music (${clearIds.length})`], ['best', `Dreamy (${bestNames.length})`], ['mix', 'Both'],
+    ['all', `Everything (${clearIds.length + Object.keys(allPresets).length})`], ['fav', `♥ Loved (${favs.size})`]],
     after: () => { bag = []; if (settings.pack === 'fav' && !favs.size) toast('Nothing loved yet: tap ♡ Love it on looks you like'); next(); } },
   's-quality': { key: 'quality', opts: () => [['low', 'Smooth · saves battery'], ['mid', 'Balanced'], ['high', 'Crisp']], after: size },
   's-asource': { key: 'asource', opts: () => [['phone', 'What my phone plays'], ['mic', 'The microphone (music in the room)']], after: applyAndroidSource },
+  's-delay': { key: 'delay', opts: () => [['auto', ANDROID ? `Automatic (${btRoute ? 'Bluetooth: 0.2 s' : 'none now'})` : 'None'], [100, '0.1 s'], [200, '0.2 s'], [300, '0.3 s'], [450, '0.45 s']] },
 };
 function renderChips() {
   for (const [id, c] of Object.entries(CHIPS)) {
     const box = $(id); if (!box) continue;
     box.innerHTML = '';
     for (const [v, text] of c.opts()) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip' + (settings[c.key] === v ? ' on' : ''); b.textContent = text; b.dataset.value = v;
-      b.setAttribute('aria-pressed', settings[c.key] === v);
-      b.onclick = () => { if (settings[c.key] === v) return; settings[c.key] = v; store.set(c.key, v); renderChips(); c.after && c.after(); };
+      const b = el('button', text, 'chip' + (settings[c.key] === v ? ' on' : ''));
+      b.type = 'button'; b.dataset.value = v; b.setAttribute('aria-pressed', settings[c.key] === v);
+      b.onclick = () => { if (settings[c.key] === v) return; settings[c.key] = v; store.set(STORE_KEY[c.key] || c.key, v); renderChips(); c.after && c.after(); };
       box.appendChild(b);
     }
   }
 }
 $('s-gain').value = settings.gain;
-$('s-gain').oninput = () => { settings.gain = +$('s-gain').value; store.set('gain', settings.gain); if (gainNode) gainNode.gain.value = settings.gain; };
+$('s-gain').oninput = () => { settings.gain = +$('s-gain').value; store.set('gain', settings.gain); };
 $('s-captions').checked = settings.captions;
 $('s-captions').onchange = () => { settings.captions = $('s-captions').checked; store.set('captions', settings.captions); };
 $('s-titles').checked = settings.titles;
 $('s-titles').onchange = () => { settings.titles = $('s-titles').checked; store.set('titles', settings.titles); refreshTitlesHint(); };
-$('s-unhide').onclick = () => { hidden.clear(); store.set('hidden', []); counts(); toast('All presets are back'); };
-$('s-source').onclick = () => { closeSheet(); disconnectStream(); openStart(); };
+$('s-unhide').onclick = () => { hidden.clear(); store.set('hidden', []); counts(); toast('All looks are back'); };
+$('s-source').onclick = () => { closeSheet(); disconnectStream(); demo = false; openStart(); };
 $('share-link').onclick = async (e) => {
   e.preventDefault();
   const url = window.GLOWMIX_SHARE_URL || location.href.split('#')[0];
@@ -343,6 +521,11 @@ async function applyAndroidSource() {
     try { await useMic(); toast('Listening through the microphone'); }
     catch (e) { log('mic failed', e); toast("Couldn't open the microphone"); settings.asource = 'phone'; store.set('asource', 'phone'); renderChips(); }
   } else { disconnectStream(); }
+}
+function pollRoute() {
+  if (!ANDROID || !window.GlowAudio.audioRoute) return;
+  let r = false; try { r = window.GlowAudio.audioRoute() === 'bluetooth'; } catch {}
+  if (r !== btRoute) { btRoute = r; renderChips(); log('route', r ? 'bluetooth' : 'local'); }
 }
 
 // ---------- start ----------
@@ -364,34 +547,41 @@ async function pick(fn) {
   try { if (audioCtx.state === 'suspended') await audioCtx.resume(); await fn(); begin(); }
   catch (e) {
     log('source failed', e);
-    const el = $('start-err'); el.hidden = false;
-    el.textContent = e && e.message === 'noaudio' ? 'No audio came with that share. Try again and switch on "Share tab audio".'
+    const err = $('start-err'); err.hidden = false;
+    err.textContent = e && e.message === 'noaudio' ? 'No audio came with that share. Try again and switch on "Share tab audio".'
       : e && e.name === 'NotAllowedError' ? 'Permission was declined. Try again, or pick another option.'
       : "That didn't work here. Try another option.";
   }
 }
 $('src-tab').onclick = () => pick(useTab);
 $('src-mic').onclick = () => pick(useMic);
-$('src-demo').onclick = () => { sourceName = 'nothing (demo)'; $('src-name').textContent = sourceName; begin(); };
+$('src-demo').onclick = () => { disconnectStream(); demo = true; sourceName = 'a demo beat'; $('src-name').textContent = sourceName; begin(); };
 
-window.__glowmix = { frames: 0, preset: null, energy: 0, track: '', next, prev, android: ANDROID };
+window.__glowmix = { frames: 0, preset: null, energy: 0, beats: 0, track: '', next, prev, show, android: ANDROID, sound: S,
+  get engine() { return engine; } };
 
 function init() {
   if (!window.butterchurn) { document.body.innerHTML = '<p class="fatal">Glowmix failed to load. Please reload.</p>'; return; }
   const canGL = !!document.createElement('canvas').getContext('webgl2');
   if (!canGL) { document.body.innerHTML = '<p class="fatal">Glowmix needs WebGL 2, which this browser doesn\'t offer. Try a recent Chrome, Edge, Firefox or Safari.</p>'; return; }
+  if (/[?&]demo\b/.test(location.search)) demo = true;
   loadPresetLibs();
   createViz();
   const last = store.get('last', null);
-  show(last && allPresets[last] && !hidden.has(last) ? last : nextFromBag(), 0);
+  const first = last && exists(last) && !hidden.has(last) && pool().includes(last) ? last : nextFromBag();
+  show(first, 0);
   updateCycle(); counts(); renderChips();
   $('src-row').hidden = ANDROID; $('android-src').hidden = !ANDROID;
-  document.querySelectorAll('.desktop-only').forEach((el) => (el.hidden = ANDROID || /Android|iPhone|iPad/i.test(navigator.userAgent)));
+  document.querySelectorAll('.desktop-only').forEach((e) => (e.hidden = ANDROID || /Android|iPhone|iPad/i.test(navigator.userAgent)));
   window.addEventListener('resize', size);
   // Extra2 loads deferred; fold it in once it arrives.
   window.addEventListener('load', () => { const n = Object.keys(allPresets).length; loadPresetLibs(); renderChips(); log('presets', n, '->', Object.keys(allPresets).length); });
   requestAnimationFrame(frame);
-  if (ANDROID) { begin(); if (settings.asource === 'mic') applyAndroidSource(); }
+  if (ANDROID) {
+    begin(); if (settings.asource === 'mic') applyAndroidSource();
+    try { const j = window.GlowAudio.nowPlaying && window.GlowAudio.nowPlaying(); if (j) window.glowNowPlaying(JSON.parse(j)); } catch {}
+    refreshAllow(); pollRoute(); setInterval(pollRoute, 5000);
+  } else if (demo) { sourceName = 'a demo beat'; $('src-name').textContent = sourceName; begin(); }
   else openStart();
 }
 init();

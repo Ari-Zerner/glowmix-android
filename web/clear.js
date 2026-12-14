@@ -1,0 +1,261 @@
+// Glowmix "clear" looks: our own WebGL2 visuals where the link to the music is direct and readable.
+// One grammar everywhere: colour = pitch (pink = low notes, purple = middle, blue = high), size = loudness,
+// a flash or a new ring = a beat. Each look is one fragment shader that may read the previous frame (uPrev)
+// for trails. Numbers come from GlowSound (sound.js).
+'use strict';
+(function () {
+  const HEAD = `#version 300 es
+precision highp float;
+uniform sampler2D uPrev, uData;
+uniform vec2 uRes;
+uniform float uTime, uBass, uMid, uTreb, uLevel, uBeat, uPitch, uTravel, uFrame;
+in vec2 vUv; out vec4 o;
+float asp() { return uRes.x / uRes.y; }
+float spec(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., .125)).r; }
+float peak(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., .375)).r; }
+float wav(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 255. / 256. + .5 / 256., .625)).r; }
+vec3 pal(float x) { x = clamp(x, 0., 1.);
+  vec3 a = vec3(1., .22, .45), b = vec3(.68, .3, 1.), c = vec3(.2, .82, 1.);
+  return x < .5 ? mix(a, b, x * 2.) : mix(b, c, x * 2. - 1.); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec3 prev(vec2 uv) { return texture(uPrev, uv).rgb; }
+vec2 centred() { return (vUv - .5) * vec2(asp(), 1.); }
+vec2 uncentre(vec2 p) { return p / vec2(asp(), 1.) + .5; }
+`;
+  const COLOUR = '🌈 colour = pitch (pink low, blue high)';
+  const LOOKS = [
+    { id: 'bars', name: 'Spectrum Bars', tags: ['🎚 a bar per pitch, low notes left', '📏 taller = louder', COLOUR], frag: `
+void main() {
+  float n = 48., fx = vUv.x * n, f = fract(fx), bx = (floor(fx) + .5) / n;
+  float h = spec(bx) * .8, pk = peak(bx) * .8, y = vUv.y - .1;
+  float gap = step(.14, f) * step(f, .86);
+  vec3 c = pal(bx), col = vec3(0);
+  if (y > 0.) {
+    col = c * step(y, h) * gap * (.45 + .7 * y / max(h, .01));
+    col += vec3(1.) * gap * smoothstep(.006, 0., abs(y - pk - .006)) * .9;
+  } else col = c * step(-y, h * .3) * gap * .22 * (1. + y / max(h * .3, .001));
+  col += pal(uPitch) * uBeat * .07 * (1. - vUv.y);
+  o = vec4(max(col, prev(vUv) * .5), 1.);
+}` },
+    { id: 'centre', name: 'Centre Bars', tags: ['🥁 bass in the middle, highs at the sides', '📏 taller = louder', COLOUR], frag: `
+void main() {
+  float d = abs(vUv.x - .5) * 2., n = 32., fx = d * n, f = fract(fx), bx = (floor(fx) + .5) / n;
+  float h = spec(bx) * .45 * (1. + .12 * uBeat), y = abs(vUv.y - .5);
+  float gap = step(.16, f) * step(f, .84);
+  vec3 c = pal(bx);
+  vec3 col = c * step(y, h) * gap * (.35 + .8 * y / max(h, .01));
+  col += c * gap * exp(-max(0., y - h) * 45.) * .25;
+  col += vec3(1.) * smoothstep(.003, 0., abs(vUv.y - .5)) * .25;
+  o = vec4(max(col, prev(vUv) * .6), 1.);
+}` },
+    { id: 'ring', name: 'Spectrum Ring', tags: ['🎚 pitch goes round: low at the bottom, high at the top', '🥁 bass → the ring swells', COLOUR], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p), ax = abs(atan(p.x, -p.y)) / 3.14159;
+  float n = 36., fx = ax * n, f = fract(fx), bx = (floor(fx) + .5) / n;
+  float r0 = .15 + .08 * uBass + .03 * uBeat, h = spec(bx) * .27;
+  float gap = step(.18, f) * step(f, .82);
+  vec3 c = pal(bx);
+  vec3 col = c * step(r0, r) * step(r, r0 + h) * gap * (.5 + .8 * (r - r0) / max(h, .01));
+  col += pal(uPitch) * smoothstep(.01, 0., abs(r - r0 + .012)) * (.35 + uBeat);
+  col += pal(uPitch) * (1. - smoothstep(0., r0, r)) * .18 * uBass;
+  o = vec4(max(col, prev(uncentre(p * .984)) * .86), 1.);
+}` },
+    { id: 'scope', name: 'Oscilloscope', tags: ['〰 the sound wave itself', '⚡ fast wiggles = high notes', '🌈 colour = the main pitch'], frag: `
+void main() {
+  float k = .3 * (.55 + uLevel), dx = 1. / 256.;
+  float w = wav(vUv.x) * k, s = (wav(vUv.x + dx) - wav(vUv.x - dx)) * k / (2. * dx) * (uRes.y / uRes.x);
+  float d = abs(vUv.y - .5 - w) / sqrt(1. + s * s);
+  vec3 col = pal(uPitch) * (smoothstep(.006, 0., d) + .4 * exp(-d * 55.)) * 1.2 + vec3(1.) * smoothstep(.0025, 0., d) * .5;
+  vec3 pv = prev(vUv + vec2(0., vUv.y > .5 ? -.004 : .004)) * .9;
+  o = vec4(max(col, pv), 1.);
+}` },
+    { id: 'circle', name: 'Sound Circle', tags: ['〰 the sound wave, wrapped in a circle', '🥁 bass → it grows', '🎹 mids → it turns'], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p), x = atan(p.y, p.x) / 6.28318 + .5;
+  float xx = x < .5 ? x * 2. : 2. - x * 2.;
+  float R = .2 + .09 * uBass + wav(xx) * .1 * (.5 + uLevel), d = abs(r - R);
+  vec3 col = pal(uPitch) * (smoothstep(.006, 0., d) + .35 * exp(-d * 50.));
+  float a = .004 + .02 * uMid; mat2 m = mat2(cos(a), -sin(a), sin(a), cos(a));
+  o = vec4(max(col, prev(uncentre(m * p * .975)) * .9), 1.);
+}` },
+    { id: 'bloom', name: 'Bass Bloom', tags: ['🥁 bass → the centre swells', '💥 each beat → a ring flies out', '✨ highs → sparkles'], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p);
+  float R = .05 + .22 * uBass;
+  vec3 c = pal(.08 + .3 * uMid);
+  vec3 col = c * (smoothstep(R, R * .55, r) * .9 + exp(-max(0., r - R) * 14.) * .3 * uBass);
+  col += pal(uPitch) * smoothstep(.012, 0., abs(r - R - .012)) * smoothstep(.65, 1., uBeat) * 1.6;
+  float h = hash(floor(vUv * uRes / 7.) + floor(uTime * 18.));
+  col += pal(.95) * step(1. - .05 * uTreb * uTreb, h) * smoothstep(.12, .45, r);
+  o = vec4(max(col, prev(uncentre(p * .962)) * .92), 1.);
+}` },
+    { id: 'tunnel', name: 'Beat Tunnel', tags: ['💥 each beat → a bright ring rushes at you', '⚡ louder → faster', '🌈 colour = the main pitch'], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p);
+  float sp = 1.02 + .05 * uLevel + .03 * uBeat;
+  vec3 pv = prev(uncentre(p / sp)) * .982;
+  float d = max(abs(p.x), abs(p.y));
+  vec3 col = pal(uPitch) * smoothstep(.008, 0., abs(d - .045)) * (.04 + .3 * uLevel + 2.2 * uBeat * uBeat);
+  col += vec3(1.) * smoothstep(.025, 0., r) * .25 * uBass;
+  o = vec4(max(col, pv), 1.);
+}` },
+    { id: 'waterfall', name: 'Song Waterfall', tags: ['🎼 the song so far scrolls up', '🎚 low notes left, high notes right', '💡 brighter = louder'], frag: `
+void main() {
+  float px = 1. / uRes.y;
+  if (vUv.y < 2.5 * px) { float v = spec(vUv.x); o = vec4(pal(vUv.x) * v * v * 1.35, 1.); return; }
+  o = vec4(prev(vUv - vec2(0., 2. * px)) * .997, 1.);
+}` },
+    { id: 'stars', name: 'Star Rush', tags: ['⚡ louder → you fly faster', '✨ each star glows with its own pitch', '💥 beats → stars flare'], frag: `
+void main() {
+  vec2 p = centred(); vec3 col = vec3(0);
+  for (int L = 0; L < 5; L++) {
+    float d = fract(float(L) / 5. + uTravel), sc = mix(16., .7, d), fade = smoothstep(0., .3, d) * smoothstep(1., .8, d);
+    vec2 g = p * sc + float(L) * 17.3, id = floor(g), f = fract(g) - .5;
+    vec2 off = vec2(hash(id + 3.1), hash(id + 7.7)) - .5;
+    float band = hash(id + 11.), lv = spec(band), dist = length(f - off * .7);
+    float size = .025 + .06 * lv + .03 * uBeat;
+    col += pal(band) * smoothstep(size, 0., dist) * fade * (.25 + 1.5 * lv) * step(.35, hash(id));
+  }
+  o = vec4(max(col, prev(vUv) * .55), 1.);
+}` },
+    { id: 'hifi', name: 'Hi-Fi Meter', tags: ['🎚 a column per pitch, low notes left', '🟥 green → yellow → red = louder'], frag: `
+void main() {
+  vec2 m = vec2(.06, .1), a = (vUv - m) / (1. - 2. * m);
+  if (a.x < 0. || a.x > 1. || a.y < 0. || a.y > 1.) { o = vec4(prev(vUv) * .5, 1.); return; }
+  float cols = 16., segs = 18., cx = a.x * cols, sy = a.y * segs, si = floor(sy);
+  float bx = (floor(cx) + .5) / cols, v = spec(bx), pk = floor(min(peak(bx), .999) * segs);
+  float t = si / segs;
+  vec3 c = t < .6 ? vec3(.25, 1., .45) : t < .83 ? vec3(1., .85, .2) : vec3(1., .25, .25);
+  float mask = step(.1, fract(cx)) * step(fract(cx), .9) * step(.16, fract(sy)) * step(fract(sy), .84);
+  float lit = step(si + .5, v * segs), pon = (si == pk && pk > 0.) ? 1. : 0.;
+  vec3 col = c * mask * max(lit, max(pon * .9, .06));
+  o = vec4(max(col, prev(vUv) * .45), 1.);
+}` },
+    { id: 'ridges', name: 'Ridge Lines', tags: ['🥁 bass in the middle, highs at the edges', '🎼 each line is a moment, scrolling back', '📏 taller = louder'], frag: `
+void main() {
+  float px = 1. / uRes.y, x = vUv.x, pitch = abs(x - .5) * 2.;
+  float win = smoothstep(1., .5, pitch) * smoothstep(0., .08, 1. - pitch);
+  vec3 pv = prev(vUv - vec2(0., 1.5 * px)) * .996;
+  // Every 6th frame stamp a new line with black beneath it: newer lines hide the older ones scrolling up behind.
+  if (mod(uFrame, 6.) < 1.) {
+    float base = .08, yc = base + spec(pitch) * .42 * win + .006 * hash(vec2(floor(x * 240.), uFrame)) * win;
+    if (vUv.y < yc + 2. * px && vUv.y > base - 3. * px) {
+      float line = smoothstep(2.5 * px, .5 * px, abs(vUv.y - yc));
+      o = vec4(mix(vec3(1.), pal(pitch), .5) * line, 1.); return;
+    }
+  }
+  o = vec4(pv, 1.);
+}` },
+  ];
+
+  const VERT = `#version 300 es
+in vec2 aPos; out vec2 vUv;
+void main() { vUv = aPos * .5 + .5; gl_Position = vec4(aPos, 0., 1.); }`;
+  const COPY = `#version 300 es
+precision mediump float;
+uniform sampler2D uA, uB; uniform float uMix; in vec2 vUv; out vec4 o;
+void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.); }`;
+
+  let gl = null, cv = null, copyProg = null, buf = null, dataTex = null, progs = {};
+  let tex = [], fbo = [], snapTex = null, snapFbo = null, front = 0, w = 0, h = 0;
+  let current = null, switchT = -1e9, travel = 0, lastT = 0, frameNo = 0;
+  const data = new Float32Array(256 * 4);
+  const FADE = 900;
+
+  function shader(type, src) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(s));
+    return s;
+  }
+  function program(fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, shader(gl.VERTEX_SHADER, VERT)); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs));
+    gl.bindAttribLocation(p, 0, 'aPos'); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p));
+    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name; u[name] = gl.getUniformLocation(p, name); }
+    return { p, u };
+  }
+  function target() {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    return [t, f];
+  }
+  function resize() {
+    if (!gl || (cv.width === w && cv.height === h)) return;
+    w = cv.width; h = cv.height;
+    for (const t of tex.concat([snapTex])) if (t) gl.deleteTexture(t);
+    for (const f of fbo.concat([snapFbo])) if (f) gl.deleteFramebuffer(f);
+    const a = target(), b = target(), s = target();
+    tex = [a[0], b[0]]; fbo = [a[1], b[1]]; snapTex = s[0]; snapFbo = s[1];
+  }
+  function init(canvas) {
+    cv = canvas;
+    gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true });
+    if (!gl) return false;
+    buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    copyProg = program(COPY);
+    dataTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, dataTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 256, 4, 0, gl.RED, gl.FLOAT, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    resize();
+    return true;
+  }
+  function look(id) { return LOOKS.find((l) => l.id === id); }
+  function prog(id) { if (!progs[id]) progs[id] = program(HEAD + look(id).frag); return progs[id]; }
+  function quad() { gl.drawArrays(gl.TRIANGLES, 0, 3); }
+
+  // Switch look: keep a still of the last frame and fade from it over FADE ms.
+  function show(id, t, fade = true) {
+    if (!look(id)) return false;
+    prog(id);
+    if (current && fade) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, snapFbo); gl.viewport(0, 0, w, h);
+      gl.useProgram(copyProg.p);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[front]); gl.uniform1i(copyProg.u.uA, 0);
+      gl.uniform1i(copyProg.u.uB, 0); gl.uniform1f(copyProg.u.uMix, 1); quad();
+      switchT = t;
+    } else switchT = -1e9;
+    for (const f of fbo) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+    current = id;
+    return true;
+  }
+
+  function render(S, t) {
+    if (!gl || !current) return;
+    resize();
+    const dt = Math.min(0.1, (t - (lastT || t)) / 1000); lastT = t; frameNo++;
+    travel = (travel + dt * (0.03 + 0.45 * S.level + 0.25 * S.beat)) % 1000;
+    data.fill(0);
+    data.set(S.spec, 0); data.set(S.peaks, 256); data.set(S.wave, 512);
+    gl.bindTexture(gl.TEXTURE_2D, dataTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 4, gl.RED, gl.FLOAT, data);
+    const { p, u } = prog(current), back = 1 - front;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[back]); gl.viewport(0, 0, w, h);
+    gl.useProgram(p);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[front]); gl.uniform1i(u.uPrev, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, dataTex); gl.uniform1i(u.uData, 1);
+    const set = (k, v) => { if (u[k]) gl.uniform1f(u[k], v); };
+    if (u.uRes) gl.uniform2f(u.uRes, w, h);
+    set('uTime', t / 1000); set('uBass', S.bass); set('uMid', S.mid); set('uTreb', S.treb); set('uLevel', S.level);
+    set('uBeat', S.beat); set('uPitch', S.pitch); set('uTravel', travel); set('uFrame', frameNo % 10000);
+    quad();
+    front = back;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+    gl.useProgram(copyProg.p);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[front]); gl.uniform1i(copyProg.u.uA, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, snapTex); gl.uniform1i(copyProg.u.uB, 1);
+    gl.uniform1f(copyProg.u.uMix, Math.min(1, Math.max(0, (t - switchT) / FADE)));
+    quad();
+  }
+
+  window.GlowClear = { LOOKS, init, show, render, look, get current() { return current; } };
+})();

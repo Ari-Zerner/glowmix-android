@@ -2,6 +2,10 @@ package com.arizerner.glowmix
 
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Bitmap
+import android.util.Base64
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -11,8 +15,9 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 
-/** Follows the playing media session (Spotify or any player) and reports title/artist changes. Needs notification access. */
-class Tracks(private val ctx: Context, private val onTrack: (String, String) -> Unit) {
+/** Follows the playing media session (Spotify or any player): reports what's playing (title, artist, art, playing or paused)
+ *  as JSON and drives its play/pause/next/previous. Needs notification access. */
+class Tracks(private val ctx: Context, private val onTrack: (String) -> Unit) {
     private val msm = ctx.getSystemService(MediaSessionManager::class.java)
     private val component = ComponentName(ctx, TrackListener::class.java)
     private val main = Handler(Looper.getMainLooper())
@@ -51,11 +56,62 @@ class Tracks(private val ctx: Context, private val onTrack: (String, String) -> 
         report()
     }
 
+    private fun active(): MediaController? =
+        watched.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: watched.firstOrNull()
+
+    private var lastJson = ""
+    private var artKey = ""
+    private var artData = ""
+
     private fun report() {
-        val c = watched.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: watched.firstOrNull() ?: return
-        val m = c.metadata ?: return
-        val title = m.getString(MediaMetadata.METADATA_KEY_TITLE) ?: return
-        val artist = m.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: m.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""
-        onTrack(title, artist)
+        val c = active()
+        val o = JSONObject()
+        if (c != null) {
+            val m = c.metadata
+            o.put("title", m?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "")
+            o.put("artist", m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: "")
+            o.put("album", m?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: "")
+            o.put("playing", c.playbackState?.state == PlaybackState.STATE_PLAYING)
+            o.put("app", appName(c.packageName))
+            o.put("pkg", c.packageName)
+            val key = c.packageName + "|" + o.optString("title") + "|" + o.optString("album")
+            if (key != artKey) {
+                artKey = key
+                val bmp = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                    ?: m?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+                artData = bmp?.let { encode(it) } ?: ""
+            }
+            o.put("art", artData)
+        }
+        val json = o.toString()
+        if (json != lastJson) { lastJson = json; onTrack(json) }
     }
+
+    fun current(): String = lastJson
+
+    /** play, pause, toggle, next, prev. Returns false when nothing is playing anywhere. */
+    fun control(what: String): Boolean {
+        val c = active() ?: return false
+        val t = c.transportControls
+        when (what) {
+            "play" -> t.play()
+            "pause" -> t.pause()
+            "toggle" -> if (c.playbackState?.state == PlaybackState.STATE_PLAYING) t.pause() else t.play()
+            "next" -> t.skipToNext()
+            "prev" -> t.skipToPrevious()
+            else -> return false
+        }
+        return true
+    }
+
+    private fun appName(pkg: String): String = try {
+        val pm = ctx.packageManager; pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Throwable) { pkg }
+
+    private fun encode(b: Bitmap): String = try {
+        val side = 160
+        val s = Bitmap.createScaledBitmap(b, side, side * b.height / maxOf(1, b.width), true)
+        val out = ByteArrayOutputStream(); s.compress(Bitmap.CompressFormat.JPEG, 80, out)
+        "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+    } catch (_: Throwable) { "" }
 }

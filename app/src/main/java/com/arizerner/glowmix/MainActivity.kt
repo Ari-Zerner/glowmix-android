@@ -42,7 +42,7 @@ class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        tracks = Tracks(this) { t, a -> js("window.glowTrack && glowTrack(${q(t)}, ${q(a)})") }
+        tracks = Tracks(this) { j -> js("window.glowNowPlaying && glowNowPlaying($j)") }
 
         val assets = WebViewAssetLoader.Builder().addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this)).build()
         web = WebView(this)
@@ -171,6 +171,14 @@ class MainActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface fun waveform(): String = audio.waveformB64()
         @JavascriptInterface fun hasTrackAccess(): Boolean = tracks.hasAccess()
+        @JavascriptInterface fun nowPlaying(): String = tracks.current()
+        @JavascriptInterface fun control(what: String): Boolean = tracks.control(what)
+        /** "bluetooth" when a Bluetooth audio output is connected (media plays there, ~0.2 s behind), else "local". */
+        @JavascriptInterface fun audioRoute(): String {
+            val am = getSystemService(android.media.AudioManager::class.java)
+            val bt = setOf(android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, 26 /* BLE_HEADSET */, 27 /* BLE_SPEAKER */, 30 /* BLE_BROADCAST */)
+            return if (am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).any { it.type in bt }) "bluetooth" else "local"
+        }
         @JavascriptInterface fun requestTrackAccess() = main.post {
             val i = if (Build.VERSION.SDK_INT >= 30)
                 Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)

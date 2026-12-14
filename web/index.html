@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="A Milkdrop-style music visualizer that reacts to whatever you're playing.">
+<meta name="description" content="A music visualizer where you can see the music: bars, waves and beats, plus hundreds of dreamy Milkdrop looks.">
 <meta property="og:title" content="Glowmix">
-<meta property="og:description" content="A Milkdrop-style music visualizer that reacts to whatever you're playing.">
+<meta property="og:description" content="A music visualizer where you can see the music: bars, waves and beats, plus hundreds of dreamy Milkdrop looks.">
 <title>Glowmix</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
@@ -16,25 +16,26 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<canvas id="c2"></canvas>
 
 <!-- Start screen (browser only: needs a click to get audio) -->
 <div id="start" class="screen" hidden>
   <div class="card">
     <img src="icon.svg" alt="" class="logo">
     <h1>Glowmix</h1>
-    <p class="lede">A Milkdrop-style visualizer that dances to whatever you're playing.</p>
+    <p class="lede">A music visualizer that dances to whatever you're playing.</p>
     <button id="src-tab" class="big">🎵 Listen to a tab or your computer</button>
     <p class="hint" id="tab-hint">Pick the tab playing music (e.g. open.spotify.com) and keep <b>Share audio</b> switched on.</p>
     <button id="src-mic" class="big alt">🎤 Use the microphone</button>
     <p class="hint">For music playing anywhere else: a speaker, another device, the Spotify app.</p>
     <a id="get-apk" class="big apk" href="glowmix.apk" hidden>📱 Get the Android app</a>
     <p class="hint" id="apk-hint" hidden>The app hears whatever your phone plays (Spotify too, even on Bluetooth). Android will ask you to allow installing it.</p>
-    <button id="src-demo" class="link">Just show me (no audio)</button>
+    <button id="src-demo" class="link">Just show me (with a demo beat)</button>
     <p class="err" id="start-err" hidden></p>
   </div>
 </div>
 
-<!-- The look's name, briefly, whenever it changes -->
+<!-- The look's name (or a new song), briefly, whenever it changes -->
 <div id="caption" class="caption" hidden></div>
 
 <!-- Toast -->
@@ -44,30 +45,55 @@
 <div id="ui" class="ui" hidden>
   <div class="top">
     <div class="names">
-      <div id="track-name" class="track-name"></div>
-      <div id="preset-name" class="preset-name"></div>
+      <button id="look-btn" class="look-btn" title="All looks (L)"><span id="preset-name" class="preset-name"></span><span class="chev">▾</span></button>
       <div id="reacts" class="reacts"></div>
     </div>
     <div class="corner">
       <button id="b-full" title="Full screen (Enter)" class="desktop-only"><i>⛶</i><b>Full screen</b></button>
+      <button id="b-looks" title="All looks (L)"><i>▦</i><b>Looks</b></button>
       <button id="b-menu" title="Settings (S)"><i>⚙️</i><b>Settings</b></button>
     </div>
   </div>
   <button id="e-prev" class="edge left" aria-label="Last look">‹</button>
   <button id="e-next" class="edge right" aria-label="New look">›</button>
   <div class="bottom">
+    <div id="np" class="np" hidden>
+      <img id="np-art" alt="" hidden>
+      <div class="np-text"><div id="np-title" class="np-title"></div><div id="np-sub" class="np-sub"></div></div>
+      <div class="np-ctl" id="np-ctl" hidden>
+        <button id="np-prev" aria-label="Previous song">⏮</button>
+        <button id="np-toggle" aria-label="Play or pause">⏸</button>
+        <button id="np-next" aria-label="Next song">⏭</button>
+      </div>
+    </div>
+    <button id="np-allow" class="np-allow" hidden>♪ Show the song and control it here</button>
     <button id="b-prev" title="Last look (←)"><i>◀</i><b>Back</b></button>
     <button id="b-fav" title="Love this look (F)"><i>♡</i><b>Love it</b></button>
     <button id="b-cycle" title="Hold this look or keep changing (C)"><i>⏸</i><b>Hold</b></button>
-    <button id="b-hide" title="Never show this look again (X)"><i>🚫</i><b>Never again</b></button>
+    <button id="b-info" title="How this look works (I)"><i>ⓘ</i><b>How it works</b></button>
     <button id="b-next" title="New look (→)"><i>▶</i><b>Next</b></button>
   </div>
 </div>
 
-<!-- Settings sheet -->
 <div id="sheet-bg" class="sheet-bg" hidden></div>
+
+<!-- Look picker -->
+<div id="picker" class="sheet wide" hidden role="dialog" aria-label="Looks">
+  <div class="sheet-head"><h2>Looks</h2><button class="x" data-close aria-label="Close">✕</button></div>
+  <input id="pk-search" class="search" type="search" placeholder="Search names or what moves them (bass, beat, spins…)" autocomplete="off">
+  <div class="chips" id="pk-tabs"></div>
+  <div id="pk-grid" class="pk-grid"></div>
+</div>
+
+<!-- How a look works -->
+<div id="info" class="sheet wide" hidden role="dialog" aria-label="How it works">
+  <div class="sheet-head"><h2 id="info-title">How it works</h2><button class="x" data-close aria-label="Close">✕</button></div>
+  <div id="info-body" class="info-body"></div>
+</div>
+
+<!-- Settings sheet -->
 <div id="sheet" class="sheet" hidden role="dialog" aria-label="Settings">
-  <div class="sheet-head"><h2>Settings</h2><button id="sheet-close" class="x" aria-label="Close">✕</button></div>
+  <div class="sheet-head"><h2>Settings</h2><button class="x" data-close aria-label="Close">✕</button></div>
 
   <h3>Changing looks</h3>
   <div class="field"><div class="label">New look every</div><div class="chips" id="s-interval"></div></div>
@@ -77,7 +103,8 @@
   <div class="field" id="android-src" hidden><div class="label">Listen to</div><div class="chips" id="s-asource"></div></div>
   <div class="field" id="src-row"><div class="label">Listening to <b id="src-name"></b></div><button id="s-source" class="small">Change</button></div>
   <div class="field"><div class="label">How much it reacts</div>
-    <div class="slider"><span>Gentle</span><input id="s-gain" type="range" min="0.25" max="4" step="0.05" aria-label="How much it reacts"><span>Wild</span></div></div>
+    <div class="slider"><span>Gentle</span><input id="s-gain" type="range" min="0.25" max="3" step="0.05" aria-label="How much it reacts"><span>Wild</span></div></div>
+  <div class="field"><div class="label">Hold the picture back to match a slow speaker</div><div class="chips" id="s-delay"></div></div>
 
   <h3>Picture</h3>
   <div class="field"><div class="label">Detail</div><div class="chips" id="s-quality"></div></div>
@@ -87,16 +114,19 @@
 
   <h3>Your looks</h3>
   <div class="field"><div class="label"><span id="fav-count">0</span> loved · <span id="hidden-count">0</span> hidden</div>
-    <button id="s-unhide" class="small">Bring back hidden</button></div>
+    <span><button id="b-hide" class="small">🚫 Never show this one again</button> <button id="s-unhide" class="small">Bring back hidden</button></span></div>
 
-  <p class="hint keys desktop-only">Keys: ← → change look · F love · X never again · C hold · Enter full screen · S settings · H hide buttons</p>
-  <p class="hint foot"><a href="#" id="share-link">Share Glowmix with a friend</a> · made with <a href="https://github.com/jberg/butterchurn" target="_blank" rel="noopener">Butterchurn</a>, a WebGL take on Winamp's Milkdrop</p>
+  <p class="hint keys desktop-only">Keys: ← → change look · L all looks · I how it works · F love · X never again · C hold · Enter full screen · S settings · H hide buttons</p>
+  <p class="hint foot"><a href="#" id="share-link">Share Glowmix with a friend</a> · the Dreamy looks are MilkDrop presets run by <a href="https://github.com/jberg/butterchurn" target="_blank" rel="noopener">Butterchurn</a></p>
 </div>
 
 <script src="vendor/butterchurn.min.js"></script>
 <script src="vendor/butterchurnPresets.min.js"></script>
 <script src="vendor/butterchurnPresetsExtra.min.js"></script>
 <script src="vendor/butterchurnPresetsExtra2.min.js" defer></script>
+<script src="sound.js"></script>
+<script src="clear.js"></script>
+<script src="explain.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
