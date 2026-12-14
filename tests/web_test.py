@@ -97,12 +97,18 @@ def browser_mode(b, url):
     p.evaluate('document.activeElement.blur()'); p.keyboard.press('i'); p.wait_for_timeout(200)
     check('browser: I explains the current look', p.is_visible('#info') and p.inner_text('#info-title') == pick_name)
     p.keyboard.press('Escape'); p.wait_for_timeout(200)
-    # Colours per look: picking a palette in a look's info sheet sticks to that look only.
+    # Colours: the 🎨 button on the controls; "Just this look" by default, "Every look" switches to one palette.
     p.evaluate("__glowmix.show('clear:ring')"); p.wait_for_timeout(300)
-    p.evaluate('document.activeElement.blur()'); p.keyboard.press('i'); p.wait_for_timeout(300)
-    p.click('.info-colours .chip:has-text("Fire")'); p.wait_for_timeout(200)
+    p.evaluate("document.getElementById('b-colours').click()"); p.wait_for_timeout(300)
+    check('colours: the Colours button opens a sheet for the current look', p.is_visible('#colours') and 'Ring' in p.inner_text('#col-title'), p.inner_text('#col-title'))
+    p.click('#col-chips .chip:has-text("Fire")'); p.wait_for_timeout(200)
     check('colours: a look keeps the palette you pick for it', p.evaluate("GlowClear.palName('ring')") == 'fire' and p.evaluate("GlowClear.palName('bars')") != 'fire'
           and 'fire' == p.evaluate("JSON.parse(localStorage.getItem('glowmix.lookPal'))['ring']"))
+    p.click('#col-scope .chip:has-text("Every look")'); p.wait_for_timeout(200)
+    p.click('#col-chips .chip:has-text("Ocean")'); p.wait_for_timeout(200)
+    check('colours: Every look uses one palette everywhere', p.evaluate("GlowClear.palName('bars')") == 'ocean' and p.evaluate("GlowClear.palName('ring')") == 'ocean')
+    p.click('#col-scope .chip:has-text("Just this look")'); p.wait_for_timeout(200)
+    check('colours: back to Just this look restores each look\'s own', p.evaluate("GlowClear.palName('ring')") == 'fire')
     p.keyboard.press('Escape'); p.wait_for_timeout(200)
     # Make your own: the editor runs what you type, reports errors by line, saves, and shares by link.
     p.keyboard.press('l'); p.wait_for_timeout(300); p.click('#pk-tabs .chip:nth-child(1)'); p.wait_for_timeout(200)
@@ -196,10 +202,9 @@ def android_mode(b, url):
     check('android: controls auto-hide', not p.is_visible('#ui'))
     p.evaluate('window.__glowmix.next()'); p.wait_for_timeout(300)
     check('android: a new look announces its name', p.is_visible('#caption') and p.inner_text('#caption b') == p.evaluate('window.__glowmix.name'))
-    check('android: and what moves it', len(p.evaluate('window.__glowmix.tags')) >= 1 and p.evaluate('window.__glowmix.tags')[0] in p.inner_text('#caption'))
     p.mouse.click(200, 400); p.wait_for_timeout(100)
     check('android: tap shows controls', p.is_visible('#ui'))
-    check('android: controls show the name and tags, caption steps aside', p.inner_text('#preset-name') == p.evaluate('window.__glowmix.name') and p.locator('#reacts span').count() >= 1 and not p.is_visible('#caption'))
+    check('android: controls show the name, caption steps aside', p.inner_text('#preset-name') == p.evaluate('window.__glowmix.name') and not p.is_visible('#caption'))
     p.touchscreen.tap(200, 600); p.wait_for_timeout(500)
     check('android: tap on empty space hides controls', not p.is_visible('#ui'))
     p.touchscreen.tap(200, 600); p.wait_for_timeout(150)

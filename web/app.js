@@ -77,9 +77,8 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 function describe(id, announce) {
   $('preset-name').textContent = lookName(id);
   const tags = reactTags(id);
-  $('reacts').innerHTML = ''; for (const t of tags) $('reacts').appendChild(el('span', t));
-  if (announce && settings.captions && $('ui').hidden && started)
-    caption((c) => { c.appendChild(el('b', lookName(id))); if (tags.length) c.appendChild(el('span', tags.join('  ·  '))); });
+  // Just the name on screen: what moves each look is in Explain (Ari, #visualizer 7059: "top-level use is just watching").
+  if (announce && settings.captions && $('ui').hidden && started) caption((c) => { c.appendChild(el('b', lookName(id))); });
   window.__glowmix.name = lookName(id); window.__glowmix.tags = tags;
 }
 
@@ -122,6 +121,7 @@ function show(id, blend = BLEND, record = true) {
   store.set('last', id);
   window.__glowmix.preset = id;
   if (!$('info').hidden) openInfo(id);
+  if (!$('colours').hidden) renderColours();
 }
 function step(d) {
   const p = pool(); if (!p.length) return;
@@ -254,7 +254,7 @@ function frame(t) {
 
 // ---------- UI ----------
 let uiTimer = 0;
-const anySheet = () => ['sheet', 'picker', 'info', 'allow', 'editor'].some((s) => !$(s).hidden);
+const anySheet = () => ['sheet', 'picker', 'info', 'allow', 'editor', 'colours'].some((s) => !$(s).hidden);
 function showUI(ms = UI_HIDE_MS) {
   $('ui').hidden = false; $('ui').classList.add('on'); $('caption').classList.remove('on'); $('caption').hidden = true;
   clearTimeout(uiTimer);
@@ -290,13 +290,13 @@ function toggleCycle() {
 }
 
 function openSheet(id) {
-  for (const s of ['sheet', 'picker', 'info', 'allow', 'editor']) $(s).hidden = s !== id;
-  $('sheet-bg').hidden = false; clearTimeout(uiTimer);
+  for (const s of ['sheet', 'picker', 'info', 'allow', 'editor', 'colours']) $(s).hidden = s !== id;
+  $('sheet-bg').hidden = false; $('sheet-bg').classList.toggle('clear', id === 'colours'); clearTimeout(uiTimer);
   if (id === 'sheet') { counts(); refreshTitlesHint(); }
 }
 function closeSheet() {
   if (!$('editor').hidden && current === 'clear:draft') { CL.removeLook('draft'); current = null; if (edPrevLook && exists(edPrevLook)) show(edPrevLook); else next(); }
-  for (const s of ['sheet', 'picker', 'info', 'allow', 'editor']) $(s).hidden = true; $('sheet-bg').hidden = true; showUI(); }
+  for (const s of ['sheet', 'picker', 'info', 'allow', 'editor', 'colours']) $(s).hidden = true; $('sheet-bg').hidden = true; showUI(); }
 // Android Back: returns true if the page used it (closed something).
 window.glowBack = function () {
   if (!$('info').hidden && infoFrom === 'picker') { openPicker(); return true; }
@@ -375,7 +375,6 @@ function openInfo(id = current, from = null) {
   } else if (L2) {
     const e = el('button', '✎ Remix', 'small'); e.onclick = () => openEditor(id.slice(6), true); bar.appendChild(e);
   }
-  if (L2) body.insertBefore(colourRow(id.slice(6)), body.firstChild);
   if (infoFrom === 'picker') { const b = el('button', '‹ All looks', 'small'); b.onclick = openPicker; bar.prepend(b); }
   body.prepend(bar);
   openSheet('info'); body.scrollTop = 0;
@@ -386,26 +385,35 @@ function openInfo(id = current, from = null) {
 // put one palette on every look.
 let lookPal = store.get('lookPal', {});
 function applyLookPals() { for (const [id, p] of Object.entries(lookPal)) CL.setLookPalette(id, p); }
-function colourRow(lid) {
-  const wrap = el('div', null, 'info-colours'), chips = el('div', null, 'chips');
-  wrap.append(el('div', 'Colours for this look', 'label'), chips);
-  const draw = () => {
-    chips.innerHTML = ''; const curP = CL.palName(lid);
-    for (const [k, P] of Object.entries(CL.PALETTES)) {
-      const b = el('button', P.name, 'chip swatch' + (k === curP ? ' on' : '')); b.type = 'button';
-      b.style.setProperty('--sw', `linear-gradient(90deg,${P.c.join(',')})`);
-      b.onclick = () => {
-        const L = CL.look(lid);
-        if (L && L.mine) { L.pal = k; const r = mine.find((x) => x.id === lid); if (r) { r.pal = k; saveMine(); } }
-        else { lookPal[lid] = k; store.set('lookPal', lookPal); CL.setLookPalette(lid, k); }
-        if (settings.palette !== 'look') { settings.palette = 'look'; store.set('palette', 'look'); CL.setPalette('look'); renderChips(); toast('Each look uses its own colours again'); }
-        if (current !== 'clear:' + lid) show('clear:' + lid);
-        describe(current, false); draw();
-      };
-      chips.appendChild(b);
-    }
-  };
-  draw(); return wrap;
+// Colours: a 🎨 button on the controls opens a small sheet that leaves the look visible, so each tap shows at once.
+// "Just this look" (the default) gives the current look its own palette; "Every look" uses one palette everywhere.
+function openColours() { openSheet('colours'); renderColours(); }
+function renderColours() {
+  const lid = current && current.slice(6), L = CL.look(lid); if (!L) return;
+  const every = settings.palette !== 'look';
+  $('col-title').textContent = every ? 'Colours for every look' : 'Colours for ' + L.name;
+  const scope = $('col-scope'); scope.innerHTML = '';
+  for (const [v, text] of [[false, 'Just this look'], [true, 'Every look']]) {
+    const b = el('button', text, 'chip' + (v === every ? ' on' : '')); b.type = 'button';
+    b.onclick = () => {
+      if (v === every) return;
+      settings.palette = v ? CL.palName(lid) : 'look'; store.set('palette', settings.palette); CL.setPalette(settings.palette);
+      describe(current, false); renderColours();
+    };
+    scope.appendChild(b);
+  }
+  const chips = $('col-chips'); chips.innerHTML = ''; const curP = CL.palName(lid);
+  for (const [k, P] of Object.entries(CL.PALETTES)) {
+    const b = el('button', P.name, 'chip swatch' + (k === curP ? ' on' : '')); b.type = 'button';
+    b.style.setProperty('--sw', `linear-gradient(90deg,${P.c.join(',')})`);
+    b.onclick = () => {
+      if (every) { settings.palette = k; store.set('palette', k); CL.setPalette(k); }
+      else if (L.mine) { L.pal = k; const r = mine.find((x) => x.id === lid); if (r) { r.pal = k; saveMine(); } }
+      else { lookPal[lid] = k; store.set('lookPal', lookPal); CL.setLookPalette(lid, k); }
+      describe(current, false); renderColours();
+    };
+    chips.appendChild(b);
+  }
 }
 
 // ---------- make your own ----------
@@ -612,7 +620,7 @@ document.addEventListener('pointermove', (e) => {
 });
 // Taps on the controls keep them up; a tap on empty space (the picture, or the bare bands behind the buttons) hides them.
 $('ui').addEventListener('pointerdown', (e) => { if (e.target.closest('button, a, input, .np')) showUI(); });
-$('ui').addEventListener('click', (e) => { if (!e.target.closest('button, a, input, .np, .reacts')) hideUI(); });
+$('ui').addEventListener('click', (e) => { if (!e.target.closest('button, a, input, .np')) hideUI(); });
 
 $('b-next').onclick = () => { next(); showUI(); };
 $('e-next').onclick = () => { next(); showUI(); };
@@ -622,7 +630,7 @@ $('b-fav').onclick = () => { toggleFav(); showUI(); };
 $('b-hide').onclick = () => { hideCurrent(); };
 $('b-cycle').onclick = () => { toggleCycle(); showUI(); };
 $('b-info').onclick = () => openInfo(current, null);
-$('b-looks').onclick = openPicker;
+$('b-colours').onclick = openColours;
 $('look-btn').onclick = openPicker;
 $('b-menu').onclick = () => openSheet('sheet');
 $('b-full').onclick = toggleFull;
@@ -641,6 +649,7 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'c' || k === 'C') toggleCycle();
   else if (k === 'Enter') toggleFull();
   else if (k === 'l' || k === 'L') { $('picker').hidden ? openPicker() : closeSheet(); }
+  else if (k === 'p' || k === 'P') { $('colours').hidden ? openColours() : closeSheet(); }
   else if (k === 'i' || k === 'I') { $('info').hidden ? openInfo() : closeSheet(); }
   else if (k === 's' || k === 'S') { $('sheet').hidden ? openSheet('sheet') : closeSheet(); }
   else if (k === 'h' || k === 'H') { $('ui').hidden ? showUI() : hideUI(); }
@@ -654,8 +663,6 @@ const CHIPS = {
     after: () => { lastSwitch = performance.now(); if (settings.interval) lastInterval = settings.interval; updateCycle(); } },
   's-pack': { key: 'pack', opts: () => [['clear', 'All looks'], ['plain', 'Classic only'], ['fancy', 'Scenes only'], ['fav', `Only ♥ loved ones (${packIds('fav').length})`]],
     after: () => { if (settings.pack === 'fav' && !favs.size) toast('Nothing loved yet: tap ♡ Love it on looks you like'); next(); } },
-  's-palette': { key: 'palette', opts: () => [['look', 'Each look its own']].concat(Object.entries(CL.PALETTES).map(([k, v]) => [k, v.name])),
-    after: () => { CL.setPalette(settings.palette); renderChips(); if (current) describe(current, false); } },
   's-quality': { key: 'quality', opts: () => [['auto', 'Automatic'], ['low', 'Smooth · saves battery'], ['mid', 'Balanced'], ['high', 'Crisp']], after: size },
   's-asource': { key: 'asource', opts: () => [['phone', 'What my phone plays'], ['mic', 'The microphone (music in the room)']], after: applyAndroidSource },
   's-delay': { key: 'delay', opts: () => [['auto', ANDROID ? `Automatic (${btRoute ? 'Bluetooth: 0.2 s' : 'none now'})` : 'None'], [100, '0.1 s'], [200, '0.2 s'], [300, '0.3 s'], [450, '0.45 s']] },
