@@ -270,6 +270,12 @@ look has one colour.</li>
       ['A big lantern rising fast', 'a strong note'],
       ['Lanterns flickering brighter', 'hi-hats, cymbals, bright sounds'],
     ]],
+    silk: ['Twenty silk threads, one per pitch, rippling along the screen: low notes on one side, high notes on the other.', [
+      ['A thread swinging wider', 'its pitch getting louder'],
+      ['Slow, wide ripples', 'low notes'],
+      ['Quick, fine ripples', 'high notes'],
+      ['All the threads glowing', 'a beat'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],

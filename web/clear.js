@@ -719,6 +719,18 @@ void main() {
   col += vec3(.15) * smoothstep(.003, 0., abs(p.y - hz)) * .3;
   o = vec4(col, 1.);
 }` },
+    { id: 'silk', name: 'Silk Threads', pal: 'candy', tags: ['🧵 a thread per pitch: low notes ripple slowly, high notes quickly', '📏 louder → that thread swings wider', '🥁 beats → they all glow'], frag: `
+void main() {
+  vec2 q = alongLong(); float L = longRatio(); vec3 col = vec3(0);
+  for (int i = 0; i < 20; i++) {
+    float fi = float(i), b = (fi + .5) / 20., v = spec(b);
+    float k = 1.5 + b * 9., ph = uTravel * (4. + b * 10.) + fi * 1.7;
+    float y = (b - .5) * .62 + (.02 + .16 * v) * sin(q.x * L * k + ph) * sin(q.x * 3.14159);
+    float d = abs(q.y - y);
+    col += pal(b) * (smoothstep(.004, 0., d) * (.4 + .9 * v) + exp(-d * 90.) * .25 * v) * (1. + .6 * uBeat);
+  }
+  o = vec4(max(col, prev(vUv) * .55), 1.);
+}` },
     { id: 'city', name: 'Night City', pal: 'neon', tags: ['🏙 a building per pitch, low notes left', '🪟 louder → more windows light up', '🥁 beats → the sky flashes'], frag: `
 void main() {
   vec2 q = grav(), G = gravRes(); float A = G.x / G.y; vec2 p = vec2(q.x * A, q.y);
