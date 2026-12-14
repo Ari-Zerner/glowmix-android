@@ -14,11 +14,11 @@ in vec2 vUv; out vec4 o;
 float asp() { return uRes.x / uRes.y; }
 float spec(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., .5 / 6.)).r; }
 float peak(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., 1.5 / 6.)).r; }
-// The 16 most recent notes, newest first: x = pitch 0..1, y = seconds since it started, z = strength 0..1.
+// The 32 most recent notes, newest first: x = pitch 0..1, y = seconds since it started, z = strength 0..1.
 // A note is a pitch suddenly getting louder, or a sounding pitch on a beat. Slots past the last note have z = 0.
 vec3 note(int i) { return vec3(texelFetch(uData, ivec2(64 + i * 3, 5), 0).r, texelFetch(uData, ivec2(65 + i * 3, 5), 0).r, texelFetch(uData, ivec2(66 + i * 3, 5), 0).r); }
 // The wave with hiss and cymbals filtered out (128 points): tones draw clean curves.
-float swav(float x) { return texture(uData, vec2((112. + clamp(x, 0., 1.) * 127. + .5) / 256., 5.5 / 6.)).r; }
+float swav(float x) { return texture(uData, vec2((128. + clamp(x, 0., 1.) * 127. + .5) / 256., .5 / 6.)).r; }
 float wav(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 255. / 256. + .5 / 256., 2.5 / 6.)).r; }
 uniform vec3 uPalA, uPalB, uPalC;   // the look's palette: low, middle, high pitch
 vec3 pal(float x) { x = clamp(x, 0., 1.);
@@ -58,7 +58,7 @@ vec2 gravRes() { return tall() ? uRes.yx : uRes; }
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
   // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it (Ari 7014).
-  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city']);
+  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves']);
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
     waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
   let palOverride = null; const lookPal = {};
@@ -411,6 +411,61 @@ void main() {
   vec3 col = pal(uPitch) * (smoothstep(.006, 0., d) + .35 * exp(-d * 40.)) * (1. + .5 * uBeat) + vec3(1.) * smoothstep(.002, 0., d) * .4;
   o = vec4(max(col, prev(uncentre(p * .985)) * .86), 1.);
 }` },
+    { id: 'fireworks', name: 'Fireworks', pal: 'neon', tags: ['🎆 every note launches a firework, low notes left, high notes right', '📏 stronger notes fly higher and burst wider', '🌈 each one in its note\'s colour'], frag: `
+void main() {
+  vec2 q = grav(), G = gravRes(); float A = G.x / G.y; vec2 p = vec2(q.x * A, q.y);
+  vec3 col = vec3(0);
+  for (int i = 0; i < 32; i++) {
+    vec3 n = note(i); if (n.z < .01 || n.y > 2.5) continue;
+    float x0 = (.08 + .84 * n.x) * A, top = .35 + .3 * n.z, rise = .28;
+    vec3 c = pal(n.x);
+    if (n.y < rise) { float u = n.y / rise; vec2 sh = vec2(x0, top * u * (2. - u)); col += c * smoothstep(.007, 0., length(p - sh)) * 1.4; continue; }
+    float tb = n.y - rise, R = tb * (.22 + .3 * n.z) / (1. + tb * 2.), fade = exp(-tb * 1.8);
+    vec2 ctr = vec2(x0, top);
+    if (length(p - ctr) > R + .05 + .1 * tb * tb) continue;
+    for (int k = 0; k < 12; k++) {
+      float a = float(k) * .5236 + n.x * 9.;
+      vec2 sp = ctr + vec2(cos(a), sin(a)) * R - vec2(0., .1 * tb * tb);
+      col += c * smoothstep(.0065, 0., length(p - sp)) * fade * 1.5;
+    }
+    col += c * exp(-length(p - ctr) * 30.) * .45 * exp(-tb * 8.);
+  }
+  o = vec4(max(col, prev(vUv) * .9), 1.);
+}` },
+    { id: 'constellation', name: 'Constellations', pal: 'ice', tags: ['⭐ every note becomes a star: low notes left, high notes right', '🔗 notes played one after another are joined by lines', '✨ highs → the stars twinkle'], frag: `
+float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)); }
+void main() {
+  vec2 p = centred(), F = fitScale() * .5; vec3 col = vec3(0);
+  vec2 lastP = vec2(0); float lastA = 99.;
+  for (int i = 0; i < 24; i++) {
+    vec3 n = note(i); if (n.z < .01) break;
+    // Where a star sits comes from its note alone: pitch across, and a height worked out from pitch and strength.
+    vec2 sp = vec2((n.x - .5) * 1.8 * F.x, (fract(n.x * 7.31 + n.z * 3.17) - .5) * 1.7 * F.y);
+    float life = exp(-n.y * .6), d = length(p - sp); vec3 c = pal(n.x);
+    col += c * (smoothstep(.005 + .01 * n.z, 0., d) * 1.5 + exp(-d * 60.) * .5) * life;
+    col += c * life * (exp(-abs(p.x - sp.x) * 500.) + exp(-abs(p.y - sp.y) * 500.)) * exp(-d * 22.) * (.3 + .9 * uTreb);
+    if (lastA < 2.5 && n.y < 2.5) col += c * smoothstep(.0025, 0., seg(p, sp, lastP)) * .4 * exp(-max(n.y, lastA) * .9);
+    lastP = sp; lastA = n.y;
+  }
+  col += pal(uPitch) * .03 * uBeat;
+  o = vec4(max(col, prev(vUv) * .7), 1.);
+}` },
+    { id: 'waves', name: 'Ocean Waves', pal: 'ocean', tags: ['🌊 five rows of waves: bass at the back, highs in front', '📏 louder → that row swells higher', '🥁 beats → the crests foam'], frag: `
+void main() {
+  vec2 q = grav(), G = gravRes(); float A = G.x / G.y, x = q.x * A;
+  vec3 col = mix(vec3(.01, .015, .045), vec3(.03, .05, .12) + pal(uPitch) * .04, q.y);
+  for (int i = 0; i < 5; i++) {
+    float fi = float(i), band = fi / 4., lv = spec(.06 + band * .8);
+    float base = .66 - fi * .12, amp = .012 + .075 * lv * (1. - fi * .13), k = 2.2 + fi * 1.6;
+    float dir = mod(fi, 2.) * 2. - 1., ph = uTravel * (5. + fi * 3.) * dir;
+    float y = base + amp * sin(x * k * 3.14159 + ph) + amp * .45 * sin(x * k * 6.9 - ph * 1.3 + fi);
+    if (q.y < y) {
+      col = pal(band) * (.17 + .5 * lv) * (.5 + .5 * smoothstep(y - .14, y, q.y));
+      col += vec3(1.) * smoothstep(.007, 0., y - q.y) * (.2 + .7 * lv + .6 * uBeat);
+    }
+  }
+  o = vec4(col, 1.);
+}` },
     { id: 'city', name: 'Night City', pal: 'neon', tags: ['🏙 a building per pitch, low notes left', '🪟 louder → more windows light up', '🥁 beats → the sky flashes'], frag: `
 void main() {
   vec2 q = grav(), G = gravRes(); float A = G.x / G.y; vec2 p = vec2(q.x * A, q.y);
@@ -545,7 +600,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     return true;
   }
 
-  const slowSpec = new Float32Array(64), lastFire = new Float32Array(64).fill(-1e9); let lastBeats = 0; const born = [], notes = [], smooth = new Float32Array(256);
+  const slowSpec = new Float32Array(64), lastFire = new Float32Array(64).fill(-1e9); let lastBeats = 0; const born = [], notes = [], smooth = new Float32Array(256); let lastBirth = -1e9;
   function render(S, t) {
     if (!gl || !current) return;
     resize();
@@ -564,19 +619,19 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
       data[1280 + b] = f;
       if (f > 0) born.push([b / 63, f]);
     }
-    // Row 5 slots 64+: the 16 most recent notes as (pitch, seconds ago, strength), newest first, so looks can draw
-    // things that start on a note and grow with time (ripples, blooms). At most the 3 strongest new notes per frame.
+    // Row 5 slots 64+: the 32 most recent notes as (pitch, seconds ago, strength), newest first, so looks can draw
+    // things that start on a note and grow with time (ripples, fireworks). At most the 2 strongest new notes every 40 ms.
     born.sort((a, z) => z[1] - a[1]);
-    for (const [pch, str] of born.slice(0, 3).reverse()) { notes.unshift([pch, t, str]); }
-    born.length = 0; if (notes.length > 16) notes.length = 16;
-    for (let i = 0; i < 16; i++) {
+    if (t - lastBirth > 40) for (const [pch, str] of born.slice(0, 2).reverse()) { notes.unshift([pch, t, str]); lastBirth = t; }
+    born.length = 0; if (notes.length > 32) notes.length = 32;
+    for (let i = 0; i < 32; i++) {
       const n = notes[i], k = 1280 + 64 + i * 3;
       data[k] = n ? n[0] : 0; data[k + 1] = n ? Math.min(60, (t - n[1]) / 1000) : 60; data[k + 2] = n ? n[2] : 0;
     }
-    // Row 5 slots 112..239: the wave smoothed (hiss and cymbals filtered out, so tones draw clean curves), 128 points.
+    // Row 0 slots 128..255: the wave smoothed (hiss and cymbals filtered out, so tones draw clean curves), 128 points.
     let y = S.wave[0]; for (let i = 0; i < 256; i++) smooth[i] = y += (S.wave[i] - y) * 0.3;
     for (let i = 255; i >= 0; i--) smooth[i] = y += (smooth[i] - y) * 0.3;
-    for (let i = 0; i < 128; i++) data[1280 + 112 + i] = (smooth[2 * i] + smooth[2 * i + 1]) * 0.5;
+    for (let i = 0; i < 128; i++) data[128 + i] = (smooth[2 * i] + smooth[2 * i + 1]) * 0.5;
     gl.bindTexture(gl.TEXTURE_2D, dataTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 6, gl.RED, gl.FLOAT, data);
     const { p, u } = prog(current), back = 1 - front;

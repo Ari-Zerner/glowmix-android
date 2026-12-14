@@ -169,6 +169,25 @@ look has one colour.</li>
       ['A knotted tangle', 'a rich, busy sound'],
       ['The shape turning', 'the music as a whole: louder turns it faster'],
     ]],
+    fireworks: ['A fireworks show where every note launches a shell from its place along the bottom: low notes left, high notes right.', [
+      ['A shell going up', 'a note starting: a pitch suddenly getting louder, or sounding on a beat'],
+      ['A high, wide burst', 'a strong note'],
+      ['Lots of fireworks at once', 'chords, fast runs, a big beat'],
+      ['The colour of a burst', 'its note\'s pitch'],
+    ]],
+    constellation: ['A night sky drawn by the notes: each note lights a star, and notes played one after another are joined into constellations.', [
+      ['A new star', 'a note starting'],
+      ['A big, bright star', 'a strong note'],
+      ['Stars on the left / right', 'low notes / high notes'],
+      ['Long chains of lines', 'a melody or a run of notes'],
+      ['Stars twinkling', 'hi-hats, cymbals, bright sounds'],
+    ]],
+    waves: ['A night sea in five rows of waves, each row listening to its own part of the sound: bass at the back, highs at the front.', [
+      ['The back rows heaving up', 'bass and kick drums'],
+      ['The middle rows rising', 'voices and most instruments'],
+      ['Quick chop in the front row', 'hi-hats, cymbals, bright sounds'],
+      ['White foam along the crests', 'a beat, and louder music'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],
