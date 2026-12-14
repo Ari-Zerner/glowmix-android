@@ -151,6 +151,30 @@ look has one colour.</li>
       ['The figures shimmering and their edges rippling', 'hi-hats, cymbals, bright sounds'],
       ['A brighter glow', 'louder music, and a pulse on each beat'],
     ]],
+    garden: ['A row of flowers, one for each stretch of pitch, low notes on the left.', [
+      ['A flower growing taller and opening wider', 'its pitch getting louder'],
+      ['All the flowers swaying together', 'the beat (one sway every two beats)'],
+      ['Flower centres flashing', 'a beat'],
+      ['Petals turning', 'the music as a whole: louder turns them faster'],
+    ]],
+    ripples: ['A pond where every note drops a ripple. Low notes land near the middle, high notes further out on a spiral.', [
+      ['A new ripple', 'a note starting: a pitch suddenly getting louder, or sounding on a beat'],
+      ['A big, bright ripple', 'a strong note'],
+      ['Many ripples crossing', 'lots of notes at once: chords, fast runs'],
+      ['The colour of a ripple', 'its note\'s pitch'],
+    ]],
+    harmono: ['The sound wave plotted against itself a split second later, like a pendulum drawing machine.', [
+      ['A clean round loop', 'one clear note or a hum'],
+      ['Loops inside loops', 'a chord or a few instruments'],
+      ['A knotted tangle', 'a rich, busy sound'],
+      ['The shape turning', 'the music as a whole: louder turns it faster'],
+    ]],
+    city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
+      ['More windows lit in a building', 'its pitch getting louder'],
+      ['A rooftop glowing', 'that pitch sounding'],
+      ['The sky flashing', 'a beat'],
+      ['The moon swelling', 'bass'],
+    ]],
   };
   // Rows are written [what you see, what you hear] and shown hear → see (Ari, #visualizer 6980: more intuitive).
   const table = (rows) => '<table class="seehear"><tr><th>You hear</th><th></th><th>You see</th></tr>' +
