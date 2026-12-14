@@ -57,8 +57,14 @@ function packIds(pack) {
   if (pack === 'fav') return [...favs].filter(exists);
   return clearIds.concat(Object.keys(allPresets));
 }
+// One order everywhere: the Looks menu, swiping, Next/Back and automatic changes (Ari, #visualizer 6984).
+// Clear looks in their own order, then the rest by name.
+function ordered(ids) {
+  return ids.slice().sort((a, b) => (isClear(b) - isClear(a)) ||
+    (isClear(a) ? clearIds.indexOf(a) - clearIds.indexOf(b) : lookName(a).localeCompare(lookName(b))));
+}
 function pool() {
-  let ids = packIds(settings.pack).filter((n) => !hidden.has(n));
+  let ids = ordered(packIds(settings.pack)).filter((n) => !hidden.has(n));
   if (!ids.length) ids = clearIds.concat(Object.keys(allPresets)).filter((n) => !hidden.has(n));
   if (!ids.length) ids = clearIds.slice();
   return ids;
@@ -171,13 +177,13 @@ function show(id, blend = BLEND, record = true) {
   window.__glowmix.preset = id;
   if (!$('info').hidden) openInfo(id);
 }
-function next() {
-  if (histPos < history.length - 1) { histPos++; show(history[histPos], BLEND, false); }
-  else show(nextFromBag());
+function step(d) {
+  const p = pool(); if (!p.length) return;
+  const i = p.indexOf(current);
+  show(p[i < 0 ? 0 : (i + d + p.length) % p.length]);
 }
-function prev() {
-  if (histPos > 0) { histPos--; show(history[histPos], BLEND, false); }
-}
+function next() { step(1); }
+function prev() { step(-1); }
 
 // ---------- audio ----------
 // Every source ends up as one 8-bit waveform (128 = silence) per frame: GlowSound analyses it for the clear looks,
@@ -226,6 +232,7 @@ function delayed(t) {
 
 let srcNode = null, analyser = null, anL = null, anR = null, mediaStream = null, sourceName = '';
 const rawL = new Uint8Array(FFT), rawR = new Uint8Array(FFT);
+let stereoPeak = 0.1;
 function connectStream(stream, name) {
   disconnectStream();
   mediaStream = stream; sourceName = name; demo = false;
@@ -277,6 +284,12 @@ function frame(t) {
     S.waveL = S.waveL || new Float32Array(256); S.waveR = S.waveR || new Float32Array(256);
     for (let i = 0; i < 256; i++) { const m = S.wave[i], sd = S.wave[(i + 37) % 256] * 0.35; S.waveL[i] = m + sd; S.waveR[i] = m - sd; }
   }
+  if (S.waveL) {
+    // Scale the stereo pair so the Stereo Scope fills its space whatever the volume.
+    let pk = 0.02; for (let i = 0; i < 256; i++) pk = Math.max(pk, Math.abs(S.waveL[i]), Math.abs(S.waveR[i]));
+    stereoPeak = pk > stereoPeak ? pk : stereoPeak * 0.995 + pk * 0.005;
+    const k = 0.9 / stereoPeak; for (let i = 0; i < 256; i++) { S.waveL[i] *= k; S.waveR[i] *= k; }
+  }
   const g = settings.gain;
   // Dreamy looks judge loudness against their own running average; exaggerating the hits makes them punch on the beat.
   const punch = g * (0.75 + 0.5 * S.hit + 0.35 * S.bassHit);
@@ -303,7 +316,7 @@ function frame(t) {
 
 // ---------- UI ----------
 let uiTimer = 0;
-const anySheet = () => !$('sheet').hidden || !$('picker').hidden || !$('info').hidden;
+const anySheet = () => ['sheet', 'picker', 'info', 'allow'].some((s) => !$(s).hidden);
 function showUI(ms = UI_HIDE_MS) {
   $('ui').hidden = false; $('ui').classList.add('on'); $('caption').classList.remove('on'); $('caption').hidden = true;
   clearTimeout(uiTimer);
@@ -318,7 +331,7 @@ function toast(msg, ms = 3000) {
 function setBtn(id, icon, label) { const b = $(id); b.querySelector('i').textContent = icon; b.querySelector('b').textContent = label; }
 function updateFav() { const f = favs.has(current); setBtn('b-fav', f ? '♥' : '♡', f ? 'Loved' : 'Love it'); $('b-fav').classList.toggle('lit', f); }
 // While looks change by themselves the button offers to hold this one; while held it offers to start changing again.
-function updateCycle() { const on = settings.interval > 0; setBtn('b-cycle', on ? '⏸' : '▶️', on ? 'Hold' : 'Keep changing'); $('b-cycle').classList.toggle('lit', !on); }
+function updateCycle() { const on = settings.interval > 0; setBtn('b-cycle', on ? '⏸' : '▶', on ? 'Hold' : 'Resume'); $('b-cycle').classList.toggle('lit', !on); }
 function counts() { $('fav-count').textContent = favs.size; $('hidden-count').textContent = hidden.size; renderChips(); }
 
 function toggleFav(id = current) {
@@ -339,11 +352,11 @@ function toggleCycle() {
 }
 
 function openSheet(id) {
-  for (const s of ['sheet', 'picker', 'info']) $(s).hidden = s !== id;
+  for (const s of ['sheet', 'picker', 'info', 'allow']) $(s).hidden = s !== id;
   $('sheet-bg').hidden = false; clearTimeout(uiTimer);
   if (id === 'sheet') { counts(); refreshTitlesHint(); }
 }
-function closeSheet() { for (const s of ['sheet', 'picker', 'info']) $(s).hidden = true; $('sheet-bg').hidden = true; showUI(); }
+function closeSheet() { for (const s of ['sheet', 'picker', 'info', 'allow']) $(s).hidden = true; $('sheet-bg').hidden = true; showUI(); }
 // Android Back: returns true if the page used it (closed something).
 window.glowBack = function () {
   if (!$('info').hidden && infoFrom === 'picker') { openPicker(); return true; }
@@ -377,7 +390,7 @@ function renderPicker() {
   }
   let ids = q ? clearIds.concat(Object.keys(allPresets)) : packIds(pickTab);
   if (q) ids = ids.filter((id) => (lookName(id) + ' ' + reactTags(id).join(' ') + (isClear(id) ? ' clear' : ' ' + id)).toLowerCase().includes(q));
-  if (!q && pickTab !== 'clear') ids.sort((a, b) => (isClear(b) - isClear(a)) || lookName(a).localeCompare(lookName(b)));
+  if (!q) ids = ordered(ids);
   const grid = $('pk-grid'); grid.innerHTML = '';
   if (!ids.length) grid.appendChild(el('p', pickTab === 'fav' && !q ? 'Nothing loved yet: tap ♡ Love it on looks you like.' : 'No looks match.', 'hint'));
   const frag = document.createDocumentFragment();
@@ -424,6 +437,7 @@ window.glowNowPlaying = function (o) {
   $('np-title').textContent = np.title;
   $('np-sub').textContent = [np.artist, np.app].filter(Boolean).join(' · ');
   if (np.art) { $('np-art').src = np.art; $('np-art').hidden = false; } else $('np-art').hidden = true;
+  setCoverArt(np.art);
   $('np-ctl').hidden = !(ANDROID && window.GlowAudio.control);
   $('np-toggle').textContent = np.playing ? '⏸' : '▶';
   $('np-toggle').setAttribute('aria-label', np.playing ? 'Pause' : 'Play');
@@ -432,6 +446,13 @@ window.glowNowPlaying = function (o) {
   window.__glowmix.track = np.title + (np.artist ? ' — ' + np.artist : '');
   if (key !== lastTrackKey) { const first = !lastTrackKey; lastTrackKey = key; if (!first) { announceTrack(); if (settings.interval > 0) newSong = performance.now(); } }
 };
+// Cover Pulse shows the song's album art; with none, the Glowmix logo.
+let coverSrc = null;
+function setCoverArt(src) {
+  src = src || 'icon-512.png';
+  if (src === coverSrc) return; coverSrc = src;
+  const img = new Image(); img.onload = () => CL.setArt(img); img.src = src;
+}
 function announceTrack() {
   if (!settings.titles || !started || !np || !$('ui').hidden) return;
   if (engine === 'dreamy') { try { viz.launchSongTitleAnim(np.title + (np.artist ? ' — ' + np.artist : '')); } catch {} return; }
@@ -452,7 +473,15 @@ $('np-next').onclick = () => { control('next'); showUI(); };
 $('np-toggle').onclick = () => { control('toggle'); showUI(); };
 function hasAccess() { try { return !window.GlowAudio.hasTrackAccess || window.GlowAudio.hasTrackAccess(); } catch { return true; } }
 function refreshAllow() { $('np-allow').hidden = !(ANDROID && !np && !hasAccess()); }
-$('np-allow').onclick = () => { try { window.GlowAudio.requestTrackAccess(); } catch {} };
+// Android 13+ blocks notification access for sideloaded apps until "Allow restricted settings" is tapped in App info,
+// so a bare jump to the switch just shows "App was denied access". Show both steps instead.
+$('np-allow').onclick = () => {
+  if (typeof window.GlowAudio.openAppInfo !== 'function') { try { window.GlowAudio.requestTrackAccess(); } catch {} return; }
+  openSheet('allow');
+};
+$('al-info').onclick = () => { try { window.GlowAudio.openAppInfo(); } catch {} };
+$('al-on').onclick = () => { try { window.GlowAudio.requestTrackAccess(); } catch {} };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ANDROID && hasAccess() && !$('allow').hidden) closeSheet(); });
 
 function refreshTitlesHint() {
   const h = $('titles-hint');
@@ -606,7 +635,7 @@ $('src-tab').onclick = () => pick(useTab);
 $('src-mic').onclick = () => pick(useMic);
 $('src-demo').onclick = () => { disconnectStream(); demo = true; sourceName = 'a demo beat'; $('src-name').textContent = sourceName; begin(); };
 
-window.__glowmix = { frames: 0, preset: null, energy: 0, beats: 0, track: '', next, prev, show, android: ANDROID, sound: S,
+window.__glowmix = { get current() { return current; }, order: () => pool(), frames: 0, preset: null, energy: 0, beats: 0, track: '', next, prev, show, android: ANDROID, sound: S,
   get engine() { return engine; } };
 
 function init() {
@@ -616,10 +645,11 @@ function init() {
   if (/[?&]demo\b/.test(location.search)) demo = true;
   loadPresetLibs();
   createViz();
+  setCoverArt(null);
   const last = store.get('last', null);
   // First ever open: the most obviously musical look. After that, where you left off.
   const first = last && exists(last) && !hidden.has(last) && pool().includes(last) ? last
-    : last === null && pool().includes('clear:bars') ? 'clear:bars' : nextFromBag();
+    : pool()[0];
   show(first, 0);
   updateCycle(); counts(); renderChips();
   $('src-row').hidden = ANDROID; $('android-src').hidden = !ANDROID;

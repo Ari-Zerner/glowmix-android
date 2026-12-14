@@ -21,8 +21,10 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 // The last frame, minus a hair: 8-bit feedback multiplied by a decay near 1 never reaches black (it rounds back up).
 vec3 prev(vec2 uv) { return max(texture(uPrev, uv).rgb - 1.6 / 255., 0.); }
 vec3 kept(vec2 uv) { return texture(uPrev, uv).rgb; }   // for scrolling history, which must not fade per frame
-vec2 centred() { return (vUv - .5) * vec2(asp(), 1.); }
-vec2 uncentre(vec2 p) { return p / vec2(asp(), 1.) + .5; }
+// Centred coordinates in units of the screen's shorter side, so round looks fit upright phones as well as wide screens.
+vec2 fitScale() { return uRes / min(uRes.x, uRes.y); }
+vec2 centred() { return (vUv - .5) * fitScale(); }
+vec2 uncentre(vec2 p) { return p / fitScale() + .5; }
 `;
   const COLOUR = '🌈 colour = pitch (pink low, blue high)';
   const LOOKS = [
@@ -163,7 +165,7 @@ void main() {
   }
   o = vec4(max(col, pv), 1.);
 }` },
-    { id: 'kaleido', name: 'Kaleidoscope Flower', tags: ['🌸 petal width = how loud each pitch is (centre bass, tips highs)', '⚡ louder → it turns faster', '💥 beats → it blooms outward'], frag: `
+    { id: 'kaleido', name: 'Kaleidoscope Flower', tags: ['🌸 petal width = how loud each pitch is', '⚡ louder → it turns faster', '💥 beats → it blooms outward'], frag: `
 void main() {
   vec2 p = centred(); float r = length(p), seg = 6.28318 / 6.;
   float a = mod(atan(p.y, p.x) + uTravel * 2.5, seg); a = abs(a - seg * .5) / (seg * .5);
@@ -187,6 +189,19 @@ void main() {
   vec3 col = pal(uPitch) * (smoothstep(.005, 0., d) + .35 * exp(-d * 60.)) * 1.3;
   o = vec4(max(col, prev(uncentre(p * .99)) * .86), 1.);
 }` },
+    { id: 'cover', name: 'Cover Pulse', art: true, tags: ['🥁 bass → the album cover throbs', '💥 beats → a ripple runs through it', '🎼 the music leaves echoes spreading outward'], frag: `
+uniform sampler2D uArt;
+void main() {
+  vec2 p = centred(); float r = length(p);
+  float s = .3 + .04 * uBass + .08 * uBassHit;
+  vec2 q = p + p / max(r, 1e-3) * sin(r * 45. - uTime * 9.) * .006 * uBeat;
+  vec2 t = q / (2. * s) + .5;
+  float inside = step(0., t.x) * step(t.x, 1.) * step(0., t.y) * step(t.y, 1.);
+  vec3 art = texture(uArt, vec2(t.x, 1. - t.y)).rgb * inside * (.8 + .45 * uBassHit + .3 * uBeat);
+  float a = .003 + .01 * uMid; mat2 m = mat2(cos(a), -sin(a), sin(a), cos(a));
+  vec3 pv = prev(uncentre(m * p * (.975 - .01 * uHit))) * .9;
+  o = vec4(inside > 0. ? art : pv, 1.);
+}` },
   ];
 
   const VERT = `#version 300 es
@@ -197,7 +212,7 @@ precision mediump float;
 uniform sampler2D uA, uB; uniform float uMix; in vec2 vUv; out vec4 o;
 void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.); }`;
 
-  let gl = null, cv = null, copyProg = null, buf = null, dataTex = null, progs = {};
+  let gl = null, cv = null, copyProg = null, buf = null, dataTex = null, artTex = null, progs = {};
   let tex = [], fbo = [], snapTex = null, snapFbo = null, front = 0, w = 0, h = 0;
   let current = null, switchT = -1e9, travel = 0, lastT = 0, frameNo = 0;
   const data = new Float32Array(256 * 6);
@@ -248,7 +263,18 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     resize();
+    artTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, artTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([60, 20, 80, 255]));
     return true;
+  }
+  // The picture for Cover Pulse: the playing song's album art, or the Glowmix icon.
+  function setArt(img) {
+    if (!gl || !img) return;
+    if (!artTex) artTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, artTex);
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); } catch (e) { return; }
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
   function look(id) { return LOOKS.find((l) => l.id === id); }
   function prog(id) { if (!progs[id]) progs[id] = program(HEAD + look(id).frag); return progs[id]; }
@@ -284,6 +310,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     gl.useProgram(p);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[front]); gl.uniform1i(u.uPrev, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, dataTex); gl.uniform1i(u.uData, 1);
+    if (u.uArt) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, artTex); gl.uniform1i(u.uArt, 2); }
     const set = (k, v) => { if (u[k]) gl.uniform1f(u[k], v); };
     if (u.uRes) gl.uniform2f(u.uRes, w, h);
     set('uTime', t / 1000); set('uBass', S.bass); set('uMid', S.mid); set('uTreb', S.treb); set('uLevel', S.level);
@@ -298,5 +325,5 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     quad();
   }
 
-  window.GlowClear = { LOOKS, init, show, render, look, get current() { return current; } };
+  window.GlowClear = { LOOKS, init, show, render, look, setArt, get current() { return current; } };
 })();

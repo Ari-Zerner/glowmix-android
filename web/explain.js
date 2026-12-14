@@ -119,6 +119,11 @@ look has one colour.</li>
       ['Wide, loopy shapes', 'wide stereo: reverb, spread synths, crowd noise'],
       ['A bigger shape', 'louder music'],
     ]],
+    cover: ['The album cover of whatever is playing, alive with the song (in the Android app; elsewhere the Glowmix logo stands in).', [
+      ['The cover throbbing bigger', 'a kick drum or bass hit'],
+      ['A ripple running through it', 'a beat'],
+      ['Echoes spreading out and turning', 'the music carrying on; busier mid-range turns them faster'],
+    ]],
   };
   // Rows are written [what you see, what you hear] and shown hear → see (Ari, #visualizer 6980: more intuitive).
   const table = (rows) => '<table class="seehear"><tr><th>You hear</th><th></th><th>You see</th></tr>' +

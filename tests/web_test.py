@@ -28,6 +28,7 @@ window.GlowAudio = {
   waveform: () => window.__silent ? '' : '%s',
   hasTrackAccess: () => !!window.__access,
   requestTrackAccess: () => window.__calls.push('access'),
+  openAppInfo: () => window.__calls.push('appinfo'),
   share: (u) => window.__calls.push('share:' + u),
   nowPlaying: () => '',
   control: (w) => { window.__calls.push('control:' + w); return true; },
@@ -47,6 +48,11 @@ def shot(p, name):
     except Exception as e: print(f'(screenshot {name} skipped: {type(e).__name__})')
 
 def chip(p, box): return p.evaluate(f"document.querySelector('#{box} .chip.on').dataset.value")
+
+def settle(p, visible, ms=2500):
+    # The slow software renderer can delay the UI's fade timers; wait for the state rather than a fixed time.
+    try: p.wait_for_function(f"(document.getElementById('ui').hidden) === {'false' if visible else 'true'}", timeout=ms)
+    except Exception: pass
 
 def wait_frames(p, n=20):
     p.wait_for_function(f'window.__glowmix && window.__glowmix.frames > {n}', timeout=60000)
@@ -142,6 +148,15 @@ def android_mode(b, url):
     check('android: phone audio reaches the visualizer', p.evaluate('window.__glowmix.energy') > 40)
     check('android: tab capture not offered', not p.is_visible('#src-tab'))
     check('android: offers to show the song when access is missing', p.evaluate("!document.getElementById('np-allow').hidden"))
+    p.evaluate("document.getElementById('np-allow').click()")
+    check('android: allowing shows both steps', p.is_visible('#allow') and p.is_visible('#al-info'))
+    p.evaluate("document.getElementById('al-info').click(); document.getElementById('al-on').click()"); p.wait_for_timeout(100)
+    check('android: steps open app info and the switch', p.evaluate("window.__calls.includes('appinfo') && window.__calls.includes('access')"))
+    p.evaluate("document.querySelector('#allow [data-close]').click()")
+    # Swiping follows the menu's order.
+    a = p.evaluate("__glowmix.current"); p.keyboard.press('ArrowRight'); p.wait_for_timeout(200); b2 = p.evaluate("__glowmix.current")
+    p.keyboard.press('ArrowLeft'); p.wait_for_timeout(200)
+    check('android: next then back returns to the same look', p.evaluate("__glowmix.current") == a and a != b2)
     p.evaluate("window.__access = true; glowNowPlaying({title: 'Dancing Queen', artist: 'ABBA', app: 'Spotify', playing: true, art: ''})")
     check('android: now playing shown', p.evaluate('window.__glowmix.track') == 'Dancing Queen — ABBA' and 'Spotify' in p.inner_text('#np-sub') if p.is_visible('#np') else p.evaluate('window.__glowmix.track') == 'Dancing Queen — ABBA')
     p.evaluate("document.getElementById('np-toggle').click(); document.getElementById('np-next').click()")
@@ -188,7 +203,7 @@ def android_mode(b, url):
     check('android: silence handled', p.evaluate('window.__glowmix.energy') < 40)
     p.evaluate('window.__silent = false')
     ui_click(p, '#b-cycle')
-    check('android: Hold stops changing', p.evaluate("JSON.parse(localStorage.getItem('glowmix.interval'))") == 0 and 'Keep changing' in p.inner_text('#b-cycle'))
+    check('android: Hold stops changing', p.evaluate("JSON.parse(localStorage.getItem('glowmix.interval'))") == 0 and 'Resume' in p.inner_text('#b-cycle'))
     ui_click(p, '#b-cycle')
     check('android: Keep changing resumes', p.evaluate("JSON.parse(localStorage.getItem('glowmix.interval'))") == 20 and 'Hold' in p.inner_text('#b-cycle'))
     p.wait_for_timeout(1500)
@@ -205,11 +220,11 @@ def phone_browser(b, url):
     p.goto(url, wait_until='domcontentloaded', timeout=60000)
     p.tap('#src-demo'); wait_frames(p, 20)
     check('phone browser: controls up after start', p.is_visible('#ui'))
-    p.touchscreen.tap(200, 600); p.wait_for_timeout(600)
+    p.touchscreen.tap(200, 600); settle(p, False)
     check('phone browser: tap on empty space hides controls', not p.is_visible('#ui'))
     p.touchscreen.tap(200, 600); p.wait_for_timeout(200)
     check('phone browser: tap shows them again', p.is_visible('#ui'))
-    p.touchscreen.tap(206, 790); p.wait_for_timeout(600)
+    p.touchscreen.tap(206, 790); settle(p, False)
     check('phone browser: tap on the bare band behind the buttons hides them', not p.is_visible('#ui'))
     check('phone browser: no page errors', not errs, '; '.join(errs))
     ctx.close()

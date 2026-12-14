@@ -70,7 +70,7 @@
     <button id="b-prev" title="Last look (←)"><i>◀</i><b>Back</b></button>
     <button id="b-fav" title="Love this look (F)"><i>♡</i><b>Love it</b></button>
     <button id="b-cycle" title="Hold this look or keep changing (C)"><i>⏸</i><b>Hold</b></button>
-    <button id="b-info" title="How this look works (I)"><i>ⓘ</i><b>How it works</b></button>
+    <button id="b-info" title="How this look works (I)"><i>ⓘ</i><b>Explain</b></button>
     <button id="b-next" title="New look (→)"><i>▶</i><b>Next</b></button>
   </div>
 </div>
@@ -86,6 +86,14 @@
 </div>
 
 <!-- How a look works -->
+<div id="allow" class="sheet" hidden role="dialog" aria-label="Show the song">
+  <div class="sheet-head"><h2>Show the song and control it</h2><button class="x" data-close aria-label="Close">✕</button></div>
+  <p class="hint">Glowmix reads the song's name and art from your music app's notification. Android guards that for apps from outside the Play Store, so the first time takes two steps:</p>
+  <ol class="steps">
+    <li><button id="al-info" class="small">Open app info</button> then tap <b>⋮</b> (top right) → <b>Allow restricted settings</b>. If there's no such item, skip this.</li>
+    <li><button id="al-on" class="small">Turn it on</button> then switch on Glowmix.</li>
+  </ol>
+</div>
 <div id="info" class="sheet wide" hidden role="dialog" aria-label="How it works">
   <div class="sheet-head"><h2 id="info-title">How it works</h2><button class="x" data-close aria-label="Close">✕</button></div>
   <div id="info-body" class="info-body"></div>

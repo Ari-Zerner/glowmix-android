@@ -171,3 +171,26 @@ canvas.off { opacity: 0; pointer-events: none; }
 .info-body .seehear .arrow { opacity: .6; width: 1.2em; }
 .info-body details > summary { font-size: 15px; margin-top: 8px; }
 @media (prefers-color-scheme: light) { .info-body .seehear td { border-color: rgba(0,0,0,.08); } }
+
+/* Big screens (laptops, tablets, TVs): scale the controls up so they read from a distance. */
+@media (min-width: 1100px) and (min-height: 700px) { .ui, .sheet { zoom: 1.2; } }
+@media (min-width: 1700px) and (min-height: 950px) { .ui, .sheet { zoom: 1.45; } }
+/* Short landscape phones: tighter top and bottom so the picture isn't buried. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .ui .bottom button { padding-top: 4px; padding-bottom: 4px; }
+  .sheet { max-height: 94vh; }
+}
+
+/* Fit any screen and text size (Ari, #visualizer 6984: controls wrapped and overlapped on the phone):
+   the name and chips shrink beside the corner buttons, and the five bottom buttons always share one row. */
+.ui .top .names { flex: 1 1 auto; min-width: 0; }
+.reacts span { max-width: 100%; white-space: normal; }
+/* Narrow screens: icon-only corner buttons leave the look's name and its chips room to breathe. */
+@media (max-width: 460px) {
+  .ui .corner button { min-width: 44px; padding: 9px 8px; }
+  .ui .corner button b { display: none; }
+}
+.ui .bottom button { flex: 1 1 0; min-width: 0; max-width: 92px; }
+.ui .bottom .np-ctl button { flex: none; }
+.ui .corner button b, .ui .bottom button b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.steps { padding-left: 20px; line-height: 1.5; } .steps li { margin: 10px 0; } .steps button { margin-right: 6px; }

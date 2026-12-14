@@ -54,6 +54,8 @@ class MainActivity : Activity() {
             allowFileAccess = false
             allowContentAccess = false
             cacheMode = WebSettings.LOAD_NO_CACHE
+            // Follow the phone's text size, but cap it: past ~115% the controls over the picture no longer fit.
+            textZoom = textZoom.coerceAtMost(115)
         }
         web.addJavascriptInterface(Bridge(), "GlowAudio")
         web.webViewClient = object : WebViewClient() {
@@ -185,6 +187,10 @@ class MainActivity : Activity() {
                     .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(this@MainActivity, TrackListener::class.java).flattenToString())
             else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
             try { startActivity(i) } catch (_: Exception) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        }
+        /** Glowmix's App info page, where Android 13+ hides "Allow restricted settings" (⋮ menu) for sideloaded apps. */
+        @JavascriptInterface fun openAppInfo() = main.post {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
         }
         @JavascriptInterface fun share(url: String) = main.post {
             val text = "Glowmix, a music visualizer: $url\nAndroid app: $APK_PAGE"
