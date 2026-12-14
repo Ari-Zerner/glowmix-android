@@ -119,11 +119,6 @@ look has one colour.</li>
       ['Wide, loopy shapes', 'wide stereo: reverb, spread synths, crowd noise'],
       ['A bigger shape', 'louder music'],
     ]],
-    cover: ['The album cover of whatever is playing, alive with the song (in the Android app; elsewhere the Glowmix logo stands in).', [
-      ['The cover throbbing bigger', 'a kick drum or bass hit'],
-      ['A ripple running through it', 'a beat'],
-      ['Echoes spreading out and turning', 'the music carrying on; busier mid-range turns them faster'],
-    ]],
     liquid: ['A pool of liquid light. The song stirs it and drops ink into it, so it carries a memory of the last few seconds.', [
       ['A splash of ink', 'a beat; its colour is the main pitch at that moment'],
       ['The liquid churning harder', 'bass, especially a sudden hit'],

@@ -84,16 +84,16 @@ def browser_mode(b, url):
     lit = canvas_lit(p); check('browser: clear look draws', lit > 0.5, f'avg={lit:.1f}')
     p.keyboard.press('l'); p.wait_for_timeout(300)
     check('browser: L opens the look picker on Clear', p.is_visible('#picker') and p.locator('#pk-grid .pk:not(.pk-make)').count() == p.evaluate('GlowClear.LOOKS.length'))
-    check('browser: the bonus pack is off by default', p.locator('#pk-tabs .chip').count() == 2 and 'MilkDrop' not in p.inner_text('#pk-tabs'))
+    check('browser: tabs are All, Classic, Scenes and Loved; the bonus pack is off by default', [t.split(' (')[0] for t in p.locator('#pk-tabs .chip').all_inner_texts()] == ['All', 'Classic', 'Scenes', '♥ Loved'], str(p.locator('#pk-tabs .chip').all_inner_texts()))
     p.keyboard.press('Escape'); p.wait_for_timeout(200)
     p.evaluate("document.querySelector('#s-bonus .chip:nth-child(2)').click()"); p.wait_for_timeout(200)
     p.evaluate("document.querySelector('[data-close]') && [...document.querySelectorAll('.sheet')].forEach(s => s.hidden = true)")
     p.keyboard.press('l'); p.wait_for_timeout(300)
-    p.click('#pk-tabs .chip:nth-child(3)'); p.wait_for_timeout(300)
+    p.click('#pk-tabs .chip:has-text("MilkDrop")'); p.wait_for_timeout(300)
     check('browser: switched on, the bonus tab lists the MilkDrop looks', p.locator('#pk-grid .pk').count() >= 150)
     p.fill('#pk-search', 'bass'); p.wait_for_timeout(300)
     n = p.locator('#pk-grid .pk').count(); check('browser: search finds looks by what moves them', 5 < n < 378, f'n={n}')
-    p.fill('#pk-search', ''); p.click('#pk-tabs .chip:nth-child(3)'); p.wait_for_timeout(200)
+    p.fill('#pk-search', ''); p.click('#pk-tabs .chip:has-text("MilkDrop")'); p.wait_for_timeout(200)
     pick_name = p.evaluate("document.querySelector('#pk-grid .pk:nth-child(3) b').textContent")
     p.click('#pk-grid .pk:nth-child(3) .pk-info'); p.wait_for_timeout(300)
     check('browser: ⓘ opens How it works for that look', p.is_visible('#info') and p.inner_text('#info-title') == pick_name,
@@ -105,6 +105,13 @@ def browser_mode(b, url):
     lit = canvas_lit(p); check('browser: dreamy look draws', lit > 0.5, f'avg={lit:.1f}')
     p.evaluate('document.activeElement.blur()'); p.keyboard.press('i'); p.wait_for_timeout(200)
     check('browser: I explains the current look', p.is_visible('#info') and p.inner_text('#info-title') == pick_name)
+    p.keyboard.press('Escape'); p.wait_for_timeout(200)
+    # Colours per look: picking a palette in a look's info sheet sticks to that look only.
+    p.evaluate("__glowmix.show('clear:ring')"); p.wait_for_timeout(300)
+    p.evaluate('document.activeElement.blur()'); p.keyboard.press('i'); p.wait_for_timeout(300)
+    p.click('.info-colours .chip:has-text("Fire")'); p.wait_for_timeout(200)
+    check('colours: a look keeps the palette you pick for it', p.evaluate("GlowClear.palName('ring')") == 'fire' and p.evaluate("GlowClear.palName('bars')") != 'fire'
+          and 'fire' == p.evaluate("JSON.parse(localStorage.getItem('glowmix.lookPal'))['ring']"))
     p.keyboard.press('Escape'); p.wait_for_timeout(200)
     # Make your own: the editor runs what you type, reports errors by line, saves, and shares by link.
     p.keyboard.press('l'); p.wait_for_timeout(300); p.click('#pk-tabs .chip:nth-child(1)'); p.wait_for_timeout(200)

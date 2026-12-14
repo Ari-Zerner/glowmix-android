@@ -19,7 +19,7 @@ const store = {
 };
 const settings = {
   interval: store.get('interval', 20),
-  pack: store.get('pack2', 'clear') === 'fav' ? 'fav' : 'clear',   // 'clear' = all of Glowmix's own looks
+  pack: ['fav', 'plain', 'fancy'].includes(store.get('pack2', 'clear')) ? store.get('pack2', 'clear') : 'clear',   // 'clear' = all of Glowmix's own looks
   bonus: store.get('bonus', 'off'),   // MilkDrop classics, opt-in (Ari, #visualizer 6999): off | menu | rotation
   quality: store.get('quality', 'auto'),
   palette: store.get('palette', 'look'),
@@ -60,14 +60,19 @@ function packIds(pack) {
   if (pack === 'clear') return clearIds.concat(settings.bonus === 'rotation' ? dreamy() : []);
   if (pack === 'milk') return bonusOn() ? dreamy() : [];
   if (pack === 'fav') return [...favs].filter(exists).filter((id) => isClear(id) || bonusOn());
+  if (pack === 'plain') return clearIds.filter((id) => group(id) === 0);
+  if (pack === 'fancy') return clearIds.filter((id) => group(id) === 1);
+  if (pack === 'mine') return clearIds.filter((id) => group(id) === 2);
   return clearIds.slice();
 }
 // What you can reach at all: the built-in looks, plus the bonus pack when it's switched on.
 const reachable = () => clearIds.concat(bonusOn() ? dreamy() : []);
 // One order everywhere: the Looks menu, swiping, Next/Back and automatic changes (Ari, #visualizer 6984).
 // Clear looks in their own order, then the rest by name.
+// Classic (plain) looks first, then Scenes (fancy), then the ones you made, then the bonus pack by name.
+const group = (id) => !isClear(id) ? 3 : CL.look(id.slice(6)) && CL.look(id.slice(6)).mine ? 2 : CL.fancy(id.slice(6)) ? 1 : 0;
 function ordered(ids) {
-  return ids.slice().sort((a, b) => (isClear(b) - isClear(a)) ||
+  return ids.slice().sort((a, b) => (group(a) - group(b)) ||
     (isClear(a) ? clearIds.indexOf(a) - clearIds.indexOf(b) : lookName(a).localeCompare(lookName(b))));
 }
 function pool() {
@@ -376,7 +381,8 @@ window.glowBack = function () {
 
 // ---------- look picker ----------
 let pickTab = null;
-const TABS = () => [['clear', `All looks (${clearIds.length})`], ['fav', `♥ Loved (${packIds('fav').length})`]].concat(bonusOn() ? [['milk', `Bonus: MilkDrop classics (${dreamy().length})`]] : []);
+const TABS = () => [['clear', `All (${clearIds.length})`], ['plain', `Classic (${packIds('plain').length})`], ['fancy', `Scenes (${packIds('fancy').length})`]]
+  .concat(packIds('mine').length ? [['mine', `Yours (${packIds('mine').length})`]] : []).concat([['fav', `♥ Loved (${packIds('fav').length})`]]).concat(bonusOn() ? [['milk', `Bonus: MilkDrop classics (${dreamy().length})`]] : []);
 function openPicker() {
   if (!pickTab || (pickTab === 'milk' && !bonusOn())) pickTab = isClear(current) || !bonusOn() ? 'clear' : 'milk';
   openSheet('picker'); renderPicker();
@@ -406,7 +412,7 @@ function renderPicker() {
   const grid = $('pk-grid'); grid.innerHTML = '';
   if (!ids.length) grid.appendChild(el('p', pickTab === 'fav' && !q ? 'Nothing loved yet: tap ♡ Love it on looks you like.' : 'No looks match.', 'hint'));
   const frag = document.createDocumentFragment();
-  if (!q && pickTab === 'clear') {
+  if (!q && (pickTab === 'clear' || pickTab === 'mine')) {
     const make = el('div', null, 'pk pk-make'), mb = el('button', null, 'pk-pick'); mb.type = 'button';
     mb.append(el('span', '＋', 'th'), el('b', 'Make your own'), el('small', 'Write a look, or ask an AI to'));
     mb.onclick = () => openEditor(null); make.appendChild(mb); frag.appendChild(make);
@@ -447,9 +453,37 @@ function openInfo(id = current, from = null) {
   } else if (L2) {
     const e = el('button', '✎ Remix', 'small'); e.onclick = () => openEditor(id.slice(6), true); bar.appendChild(e);
   }
+  if (L2) body.insertBefore(colourRow(id.slice(6)), body.firstChild);
   if (infoFrom === 'picker') { const b = el('button', '‹ All looks', 'small'); b.onclick = openPicker; bar.prepend(b); }
   body.prepend(bar);
   openSheet('info'); body.scrollTop = 0;
+}
+
+// ---------- colours per look ----------
+// Each look can have its own palette (Ari 7014: "color configuration at the look level"); Settings → Colours can still
+// put one palette on every look.
+let lookPal = store.get('lookPal', {});
+function applyLookPals() { for (const [id, p] of Object.entries(lookPal)) CL.setLookPalette(id, p); }
+function colourRow(lid) {
+  const wrap = el('div', null, 'info-colours'), chips = el('div', null, 'chips');
+  wrap.append(el('div', 'Colours for this look', 'label'), chips);
+  const draw = () => {
+    chips.innerHTML = ''; const curP = CL.palName(lid);
+    for (const [k, P] of Object.entries(CL.PALETTES)) {
+      const b = el('button', P.name, 'chip swatch' + (k === curP ? ' on' : '')); b.type = 'button';
+      b.style.setProperty('--sw', `linear-gradient(90deg,${P.c.join(',')})`);
+      b.onclick = () => {
+        const L = CL.look(lid);
+        if (L && L.mine) { L.pal = k; const r = mine.find((x) => x.id === lid); if (r) { r.pal = k; saveMine(); } }
+        else { lookPal[lid] = k; store.set('lookPal', lookPal); CL.setLookPalette(lid, k); }
+        if (settings.palette !== 'look') { settings.palette = 'look'; store.set('palette', 'look'); CL.setPalette('look'); renderChips(); toast('Each look uses its own colours again'); }
+        if (current !== 'clear:' + lid) show('clear:' + lid);
+        describe(current, false); draw();
+      };
+      chips.appendChild(b);
+    }
+  };
+  draw(); return wrap;
 }
 
 // ---------- make your own ----------
@@ -587,7 +621,6 @@ window.glowNowPlaying = function (o) {
   $('np-title').textContent = np.title;
   $('np-sub').textContent = [np.artist, np.app].filter(Boolean).join(' · ');
   if (np.art) { $('np-art').src = np.art; $('np-art').hidden = false; } else $('np-art').hidden = true;
-  setCoverArt(np.art);
   $('np-ctl').hidden = !(ANDROID && window.GlowAudio.control);
   $('np-toggle').textContent = np.playing ? '⏸' : '▶';
   $('np-toggle').setAttribute('aria-label', np.playing ? 'Pause' : 'Play');
@@ -596,13 +629,6 @@ window.glowNowPlaying = function (o) {
   window.__glowmix.track = np.title + (np.artist ? ' — ' + np.artist : '');
   if (key !== lastTrackKey) { const first = !lastTrackKey; lastTrackKey = key; if (!first) { announceTrack(); if (settings.interval > 0) newSong = performance.now(); } }
 };
-// Cover Pulse shows the song's album art; with none, the Glowmix logo.
-let coverSrc = null;
-function setCoverArt(src) {
-  src = src || 'icon-512.png';
-  if (src === coverSrc) return; coverSrc = src;
-  const img = new Image(); img.onload = () => CL.setArt(img); img.src = src;
-}
 function announceTrack() {
   if (!settings.titles || !started || !np || !$('ui').hidden) return;
   if (engine === 'dreamy') { try { viz.launchSongTitleAnim(np.title + (np.artist ? ' — ' + np.artist : '')); } catch {} return; }
@@ -705,7 +731,7 @@ const label = (opts, v) => (opts.find((o) => o[0] === v) || [v, String(v)])[1];
 const CHIPS = {
   's-interval': { key: 'interval', opts: () => INTERVALS,
     after: () => { lastSwitch = performance.now(); if (settings.interval) lastInterval = settings.interval; updateCycle(); } },
-  's-pack': { key: 'pack', opts: () => [['clear', 'All looks'], ['fav', `Only ♥ loved ones (${packIds('fav').length})`]],
+  's-pack': { key: 'pack', opts: () => [['clear', 'All looks'], ['plain', 'Classic only'], ['fancy', 'Scenes only'], ['fav', `Only ♥ loved ones (${packIds('fav').length})`]],
     after: () => { bag = []; if (settings.pack === 'fav' && !favs.size) toast('Nothing loved yet: tap ♡ Love it on looks you like'); next(); } },
   's-bonus': { key: 'bonus', opts: () => [['off', 'Off'], ['menu', 'In the Looks menu'], ['rotation', 'In the menu and the automatic changes']],
     after: () => { pickTab = null; if (!bonusOn() && current && !isClear(current)) next(); } },
@@ -804,8 +830,8 @@ function init() {
   createViz();
   CL.setPalette(settings.palette);
   loadMine();
+  applyLookPals();
   setTimeout(importFromLink, 0);
-  setCoverArt(null);
   const last = store.get('last', null);
   // First ever open: the most obviously musical look. After that, where you left off.
   const first = last && exists(last) && !hidden.has(last) && pool().includes(last) ? last

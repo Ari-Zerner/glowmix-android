@@ -38,10 +38,12 @@ vec2 uncentre(vec2 p) { return p / fitScale() + .5; }
     forest: { name: 'Forest', c: ['#138a3c', '#9be15d', '#fff1a6'], w: ['green', 'lime', 'pale gold'] },
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
+  // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it (Ari 7014).
+  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava']);
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
-    waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', cover: 'glow', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
-  let palOverride = null;
-  const palOf = (id) => PALETTES[palOverride || (look(id) && look(id).pal) || LOOK_PAL[id] || 'glow'] || PALETTES.glow;
+    waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
+  let palOverride = null; const lookPal = {};
+  const palOf = (id) => PALETTES[palOverride || lookPal[id] || (look(id) && look(id).pal) || LOOK_PAL[id] || 'glow'] || PALETTES.glow;
   const words = (id) => palOf(id).w;
   const colourTag = (id) => { const w = words(id); return `🌈 colour = pitch (${w[0]} low, ${w[2]} high)`; };
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -206,19 +208,6 @@ void main() {
   }
   vec3 col = pal(uPitch) * (smoothstep(.005, 0., d) + .35 * exp(-d * 60.)) * 1.3;
   o = vec4(max(col, prev(uncentre(p * .99)) * .86), 1.);
-}` },
-    { id: 'cover', name: 'Cover Pulse', art: true, tags: ['🥁 bass → the album cover throbs', '💥 beats → a ripple runs through it', '🎼 the music leaves echoes spreading outward'], frag: `
-uniform sampler2D uArt;
-void main() {
-  vec2 p = centred(); float r = length(p);
-  float s = .3 + .04 * uBass + .08 * uBassHit;
-  vec2 q = p + p / max(r, 1e-3) * sin(r * 45. - uTime * 9.) * .006 * uBeat;
-  vec2 t = q / (2. * s) + .5;
-  float inside = step(0., t.x) * step(t.x, 1.) * step(0., t.y) * step(t.y, 1.);
-  vec3 art = texture(uArt, vec2(t.x, 1. - t.y)).rgb * inside * (.8 + .45 * uBassHit + .3 * uBeat);
-  float a = .003 + .01 * uMid; mat2 m = mat2(cos(a), -sin(a), sin(a), cos(a));
-  vec3 pv = prev(uncentre(m * p * (.975 - .01 * uHit))) * .9;
-  o = vec4(inside > 0. ? art : pv, 1.);
 }` },
     { id: 'liquid', name: 'Liquid Light', pal: 'ocean', tags: ['💧 bass, voices and highs each pour their own ink', '🥁 bass → the liquid churns harder', '✨ highs → fine ripples on the surface'], frag: `
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -440,5 +429,5 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
   }
   function removeLook(id) { const i = LOOKS.findIndex((x) => x.id === id); if (i >= 0 && LOOKS[i].mine) LOOKS.splice(i, 1); delete progs[id]; }
 
-  window.GlowClear = { LOOKS, PALETTES, palName: (id) => Object.keys(PALETTES).find((k) => PALETTES[k] === palOf(id)) || 'glow', check, addLook, removeLook, words, colourTag, setPalette: (n) => { palOverride = PALETTES[n] ? n : null; }, init, show, render, look, setArt, get current() { return current; } };
+  window.GlowClear = { LOOKS, fancy: (id) => { const l = look(id); return l && l.mine ? !!l.fancy : FANCY.has(id); }, PALETTES, palName: (id) => Object.keys(PALETTES).find((k) => PALETTES[k] === palOf(id)) || 'glow', check, addLook, removeLook, words, colourTag, setPalette: (n) => { palOverride = PALETTES[n] ? n : null; }, setLookPalette: (id, n) => { if (PALETTES[n]) lookPal[id] = n; else delete lookPal[id]; }, init, show, render, look, setArt, get current() { return current; } };
 })();

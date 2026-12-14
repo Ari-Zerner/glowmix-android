@@ -209,3 +209,4 @@ a.btnlike { display: inline-block; text-decoration: none; color: inherit; paddin
 .pk.pk-make { display: flex; flex-direction: column; text-align: left; border: 0; background: none; color: inherit; padding: 0; }
 .chip.swatch::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; background: var(--sw); }
 @media (min-width: 1000px) { .sheet.half { left: auto; right: 16px; top: 16px; bottom: 16px; transform: none; width: 440px; max-height: none; } }
+.info-colours { margin: 4px 0 12px; } .info-colours .label { font-size: 13px; opacity: .8; margin-bottom: 6px; }
