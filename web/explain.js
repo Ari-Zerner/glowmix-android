@@ -248,6 +248,11 @@ look has one colour.</li>
       ['The swinging speeding up or slowing', 'the song\'s tempo'],
       ['All the pendulums lining up again', 'every 16 beats'],
     ]],
+    tree: ['A glowing tree that branches again and again; each level of branching listens to a different pitch, from the bass trunk to the treble twigs.', [
+      ['The trunk growing taller', 'bass'],
+      ['Branches at one level spreading and glowing', 'that pitch getting louder (low near the trunk, high at the tips)'],
+      ['The tree swaying', 'the beat (one sway every two beats)'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],
