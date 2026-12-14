@@ -59,7 +59,7 @@ vec2 gravRes() { return tall() ? uRes.yx : uRes; }
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
   // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it (Ari 7014).
-  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire', 'rain', 'tree', 'dandelion', 'lanterns', 'globe', 'planet']);
+  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire', 'rain', 'tree', 'dandelion', 'lanterns', 'globe', 'planet', 'koi']);
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
     waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
   let palOverride = null; const lookPal = {};
@@ -813,6 +813,42 @@ void main() {
   col = step(pd, pr) > .5 ? (front > .5 && inRing > .5 ? planet * .3 + ring : planet) : ring;
   col += pal(.2) * exp(-max(pd - pr, 0.) * 25.) * .25 * (.5 + uBass);
   o = vec4(max(col, prev(vUv) * .3), 1.);
+}` },
+    { id: 'koi', name: 'Koi Pond', pal: 'fire', tags: ['🐟 three koi: bass, voices and highs, each growing when its part is loud', '⚡ louder → they swim faster', '💧 every note ripples the water'], frag: `
+void main() {
+  vec2 p = centred(); vec3 col = mix(vec3(.01, .03, .05), vec3(.02, .07, .09), .5 + .5 * sin(p.x * 3. + p.y * 2.));
+  // Ripples from the latest notes.
+  for (int i = 0; i < 8; i++) {
+    vec3 n = note(i); if (n.z < .01) break; if (n.y > 2.5) continue;
+    vec2 c = vec2((n.x - .5) * .8, (fract(n.x * 4.7 + n.z * 2.3) - .5) * .7);
+    float r = length(p - c), w = sin((r - n.y * .25) * 90.) * exp(-pow((r - n.y * .25) / .04, 2.)) * n.z * exp(-n.y * 1.5);
+    col += vec3(.4, .6, .7) * max(w, 0.) * .5;
+  }
+  // Three koi circling.
+  for (int j = 0; j < 3; j++) {
+    float fj = float(j), amt = j == 0 ? uBass : j == 1 ? uMid : uTreb;
+    float a = uTravel * (1.6 + fj * .5) * (j == 1 ? -1. : 1.) + fj * 2.1, rp = .17 + fj * .08, dir = j == 1 ? -1. : 1.;
+    float sz = .034 * (.85 + .5 * amt), body = 1e9, spot = 0., near = 1e9;
+    for (int k = 0; k < 10; k++) {
+      float fk = float(k), ak = a - dir * fk * .055;
+      vec2 c = rp * vec2(cos(ak), sin(ak));
+      vec2 nrm = vec2(cos(ak), sin(ak));
+      c += nrm * sin(uDance * 3.14159 + fk * .9) * .014 * fk / 9.;   // the tail swishes on the beat
+      float d = length(p - c) - sz * (1. - fk / 11.) * (k == 0 ? .85 : 1.);
+      if (d < near) { near = d; spot = step(.5, hash(vec2(floor(fk / 2.), fj))); }
+      float h = clamp(.5 + .5 * (d - body) / .015, 0., 1.); body = mix(d, body, h) - .015 * h * (1. - h);   // smooth join
+    }
+    vec3 koi = mix(vec3(.95, .92, .88), pal(.3 + fj * .3), spot);
+    col = mix(col, koi * (.65 + .4 * amt), smoothstep(.003, -.003, body));
+    col += pal(.3 + fj * .3) * exp(-max(body, 0.) * 60.) * .12 * amt;
+  }
+  // Lily pads, fixed, floating above the fish.
+  for (int j = 0; j < 4; j++) {
+    float fj = float(j); vec2 c = vec2(sin(fj * 2.4) * .38, cos(fj * 1.7) * .3); vec2 d = p - c;
+    float pad = step(length(d), .06) * step(.12, abs(atan(d.y, d.x) - .6 - fj));
+    col = mix(col, vec3(.06, .22, .1) * (1. + .3 * uLevel), pad);
+  }
+  o = vec4(col, 1.);
 }` },
     { id: 'city', name: 'Night City', pal: 'neon', tags: ['🏙 a building per pitch, low notes left', '🪟 louder → more windows light up', '🥁 beats → the sky flashes'], frag: `
 void main() {

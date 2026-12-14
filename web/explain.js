@@ -298,6 +298,13 @@ look has one colour.</li>
       ['The planet glowing and swelling', 'bass, and a pulse on each beat'],
       ['The planet\'s bands drifting', 'the music as a whole'],
     ]],
+    koi: ['A koi pond seen from above, with three fish circling under the lily pads.', [
+      ['The inner koi growing', 'bass and kick drums'],
+      ['The middle koi growing', 'voices and most instruments'],
+      ['The outer koi growing', 'hi-hats, cymbals, bright sounds'],
+      ['Tails swishing', 'the beat'],
+      ['Ripples spreading', 'notes starting'],
+    ]],
     city: ['A night skyline with one building for each stretch of pitch, low notes on the left.', [
       ['More windows lit in a building', 'its pitch getting louder'],
       ['A rooftop glowing', 'that pitch sounding'],
