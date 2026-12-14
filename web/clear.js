@@ -14,9 +14,9 @@ float asp() { return uRes.x / uRes.y; }
 float spec(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., .5 / 6.)).r; }
 float peak(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., 1.5 / 6.)).r; }
 float wav(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 255. / 256. + .5 / 256., 2.5 / 6.)).r; }
+uniform vec3 uPalA, uPalB, uPalC;   // the look's palette: low, middle, high pitch
 vec3 pal(float x) { x = clamp(x, 0., 1.);
-  vec3 a = vec3(1., .22, .45), b = vec3(.68, .3, 1.), c = vec3(.2, .82, 1.);
-  return x < .5 ? mix(a, b, x * 2.) : mix(b, c, x * 2. - 1.); }
+  return x < .5 ? mix(uPalA, uPalB, x * 2.) : mix(uPalB, uPalC, x * 2. - 1.); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // The last frame, minus a hair: 8-bit feedback multiplied by a decay near 1 never reaches black (it rounds back up).
 vec3 prev(vec2 uv) { return max(texture(uPrev, uv).rgb - 1.6 / 255., 0.); }
@@ -26,7 +26,25 @@ vec2 fitScale() { return uRes / min(uRes.x, uRes.y); }
 vec2 centred() { return (vUv - .5) * fitScale(); }
 vec2 uncentre(vec2 p) { return p / fitScale() + .5; }
 `;
-  const COLOUR = '🌈 colour = pitch (pink low, blue high)';
+  const COLOUR = '{colour}';   // filled in with the look's palette words
+  // Palettes: [low, middle, high] colours and the words for them. Colour always tracks pitch; the palette sets the mood.
+  const PALETTES = {
+    glow:   { name: 'Glow',   c: ['#ff3873', '#ad4dff', '#33d1ff'], w: ['pink', 'purple', 'blue'] },
+    sunset: { name: 'Sunset', c: ['#e0213a', '#ff8a1f', '#ffe066'], w: ['red', 'orange', 'gold'] },
+    ocean:  { name: 'Ocean',  c: ['#2336ff', '#00b8c4', '#a8ffe4'], w: ['deep blue', 'teal', 'seafoam'] },
+    neon:   { name: 'Neon',   c: ['#ff1fa8', '#b8ff1f', '#1fe5ff'], w: ['magenta', 'lime', 'cyan'] },
+    fire:   { name: 'Fire',   c: ['#b3120a', '#ff6a00', '#fff3b8'], w: ['ember red', 'orange', 'white-hot'] },
+    ice:    { name: 'Ice',    c: ['#4d5cff', '#8fc8ff', '#ffffff'], w: ['indigo', 'sky blue', 'white'] },
+    forest: { name: 'Forest', c: ['#138a3c', '#9be15d', '#fff1a6'], w: ['green', 'lime', 'pale gold'] },
+    candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
+  };
+  const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
+    waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', cover: 'glow' };
+  let palOverride = null;
+  const palOf = (id) => PALETTES[palOverride || (look(id) && look(id).pal) || LOOK_PAL[id] || 'glow'] || PALETTES.glow;
+  const words = (id) => palOf(id).w;
+  const colourTag = (id) => { const w = words(id); return `🌈 colour = pitch (${w[0]} low, ${w[2]} high)`; };
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
   const LOOKS = [
     { id: 'bars', name: 'Spectrum Bars', tags: ['🎚 a bar per pitch, low notes left', '📏 taller = louder', COLOUR], frag: `
 void main() {
@@ -313,6 +331,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     if (u.uArt) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, artTex); gl.uniform1i(u.uArt, 2); }
     const set = (k, v) => { if (u[k]) gl.uniform1f(u[k], v); };
     if (u.uRes) gl.uniform2f(u.uRes, w, h);
+    for (const [k, c] of [['uPalA', 0], ['uPalB', 1], ['uPalC', 2]]) if (u[k]) gl.uniform3fv(u[k], rgb(palOf(current).c[c]));
     set('uTime', t / 1000); set('uBass', S.bass); set('uMid', S.mid); set('uTreb', S.treb); set('uLevel', S.level);
     set('uBeat', S.beat); set('uBassHit', S.bassHit || 0); set('uHit', S.hit || 0); set('uPitch', S.pitch); set('uTravel', travel); set('uFrame', frameNo % 10000);
     quad();
@@ -325,5 +344,5 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     quad();
   }
 
-  window.GlowClear = { LOOKS, init, show, render, look, setArt, get current() { return current; } };
+  window.GlowClear = { LOOKS, PALETTES, words, colourTag, setPalette: (n) => { palOverride = PALETTES[n] ? n : null; }, init, show, render, look, setArt, get current() { return current; } };
 })();

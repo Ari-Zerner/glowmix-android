@@ -119,7 +119,7 @@ def browser_mode(b, url):
     check('browser: X hides and moves on', hid in p.evaluate("JSON.parse(localStorage.getItem('glowmix.hidden'))") and p.evaluate('window.__glowmix.preset') != hid)
     p.keyboard.press('s'); check('browser: S opens settings', p.is_visible('#sheet'))
     check('browser: counts shown', p.inner_text('#fav-count') == '1' and p.inner_text('#hidden-count') == '1')
-    check('browser: settings use words', 'Clear: see the music' in p.inner_text('#s-pack') and 'Only when I swipe' in p.inner_text('#s-interval'))
+    check('browser: settings use words', 'Glowmix looks' in p.inner_text('#s-pack') and 'Only when I swipe' in p.inner_text('#s-interval'))
     p.click("#s-pack .chip[data-value=fav]"); p.wait_for_timeout(200)
     check('browser: picked chip lights up', chip(p, 's-pack') == 'fav')
     check('browser: favourites-only pack plays the favourite', p.evaluate('window.__glowmix.preset') == first)

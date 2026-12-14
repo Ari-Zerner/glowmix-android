@@ -21,6 +21,7 @@ const settings = {
   interval: store.get('interval', 20),
   pack: store.get('pack2', 'clear'),
   quality: store.get('quality', 'auto'),
+  palette: store.get('palette', 'look'),
   gain: store.get('gain', 1),
   delay: store.get('delay', 'auto'),
   titles: store.get('titles', true),
@@ -94,7 +95,7 @@ function lookName(id) {
   return (looks[id] && looks[id].n) || id.replace(/^[_$\s]+/, '').replace(/^.*? - /, '');
 }
 function reactTags(id) {
-  if (isClear(id)) { const l = CL.look(id.slice(6)); return l ? l.tags.slice() : []; }
+  if (isClear(id)) { const l = CL.look(id.slice(6)); return l ? l.tags.map((t) => t === '{colour}' ? CL.colourTag(l.id) : t) : []; }
   const byBand = new Map();   // one tag per band: "💥 beat → shapes, ribbons"
   for (const [band, eff] of (looks[id] && looks[id].r) || []) byBand.set(band, [...(byBand.get(band) || []), EFFECT[eff] || eff]);
   return [...byBand].map(([band, effs]) => {
@@ -367,7 +368,7 @@ window.glowBack = function () {
 
 // ---------- look picker ----------
 let pickTab = null;
-const TABS = () => [['clear', `Clear (${clearIds.length})`], ['best', `Dreamy (${dreamy().length})`], ['fav', `♥ Loved (${favs.size})`], ['all', `Everything (${clearIds.length + Object.keys(allPresets).length})`]];
+const TABS = () => [['clear', `Glowmix (${clearIds.length})`], ['best', `MilkDrop classics (${dreamy().length})`], ['fav', `♥ Loved (${favs.size})`], ['all', `Everything (${clearIds.length + Object.keys(allPresets).length})`]];
 function openPicker() {
   if (!pickTab) pickTab = isClear(current) ? 'clear' : favs.has(current) ? 'fav' : 'best';
   openSheet('picker'); renderPicker();
@@ -555,9 +556,11 @@ const label = (opts, v) => (opts.find((o) => o[0] === v) || [v, String(v)])[1];
 const CHIPS = {
   's-interval': { key: 'interval', opts: () => INTERVALS,
     after: () => { lastSwitch = performance.now(); if (settings.interval) lastInterval = settings.interval; updateCycle(); } },
-  's-pack': { key: 'pack', opts: () => [['clear', `Clear: see the music (${clearIds.length})`], ['best', `Dreamy (${dreamy().length})`], ['mix', 'Both'],
+  's-pack': { key: 'pack', opts: () => [['clear', `Glowmix looks (${clearIds.length})`], ['best', `Bonus: MilkDrop classics (${dreamy().length})`], ['mix', 'Both'],
     ['all', `Everything (${clearIds.length + Object.keys(allPresets).length})`], ['fav', `♥ Loved (${favs.size})`]],
     after: () => { bag = []; if (settings.pack === 'fav' && !favs.size) toast('Nothing loved yet: tap ♡ Love it on looks you like'); next(); } },
+  's-palette': { key: 'palette', opts: () => [['look', 'Each look its own']].concat(Object.entries(CL.PALETTES).map(([k, v]) => [k, v.name])),
+    after: () => { CL.setPalette(settings.palette); renderChips(); if (current) describe(current, false); } },
   's-quality': { key: 'quality', opts: () => [['auto', 'Automatic'], ['low', 'Smooth · saves battery'], ['mid', 'Balanced'], ['high', 'Crisp']], after: size },
   's-asource': { key: 'asource', opts: () => [['phone', 'What my phone plays'], ['mic', 'The microphone (music in the room)']], after: applyAndroidSource },
   's-delay': { key: 'delay', opts: () => [['auto', ANDROID ? `Automatic (${btRoute ? 'Bluetooth: 0.2 s' : 'none now'})` : 'None'], [100, '0.1 s'], [200, '0.2 s'], [300, '0.3 s'], [450, '0.45 s']] },
@@ -649,6 +652,7 @@ function init() {
   if (/[?&]demo\b/.test(location.search)) demo = true;
   loadPresetLibs();
   createViz();
+  CL.setPalette(settings.palette);
   setCoverArt(null);
   const last = store.get('last', null);
   // First ever open: the most obviously musical look. After that, where you left off.

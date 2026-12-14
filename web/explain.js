@@ -28,7 +28,7 @@ beats fall; a beat clock then ticks on the beat, nudged by real hits. Until it l
 or if the music has no steady pulse, beats come straight from the onsets.</li>
 <li><b>Main pitch.</b> The loudness-weighted average band, smoothed over about half a second: it sets colour where a
 look has one colour.</li>
-<li><b>Colour means pitch.</b> Pink is low, purple middle, blue high, in every clear look.</li>
+<li><b>Colour means pitch.</b> Each look has its own palette, running from its low colour to its high one.</li>
 </ul>`;
 
   // What you see <- what you hear, per clear look.
@@ -57,7 +57,7 @@ look has one colour.</li>
       ['Tight, fast wiggles', 'high notes'],
       ['The line jumping hard', 'a loud hit'],
       ['A flat line', 'silence'],
-      ['Its colour', 'whether the music is mostly low (pink) or high (blue) right now'],
+      ['Its colour', 'whether the music is mostly low ({low}) or high ({high}) right now'],
     ]],
     circle: ['The sound wave wrapped into a circle, leaving a spiral of echoes behind it.', [
       ['The circle\'s outline wriggling', 'the sound wave itself'],
@@ -74,7 +74,7 @@ look has one colour.</li>
       ['A bright ring', 'a beat'],
       ['Flying faster', 'louder music'],
       ['Dim, steady walls', 'the music between beats'],
-      ['The rings\' colour', 'whether the music is mostly low (pink) or high (blue)'],
+      ['The rings\' colour', 'whether the music is mostly low ({low}) or high ({high})'],
     ]],
     waterfall: ['A picture of the song so far: each moment is painted at the bottom and scrolls up.', [
       ['Left to right', 'low to high pitch'],
@@ -130,15 +130,17 @@ look has one colour.</li>
     rows.map(([see, hear]) => `<tr><td>${esc(hear[0].toUpperCase() + hear.slice(1))}</td><td class="arrow">→</td><td>${esc(see[0].toLowerCase() + see.slice(1))}</td></tr>`).join('') + '</table>';
 
   function clear(look) {
-    const [intro, rows] = CLEAR[look.id] || ['', []];
+    const [intro, raw] = CLEAR[look.id] || ['', []];
+    const w = window.GlowClear.words(look.id), fill = (t) => t.replace('{low}', w[0]).replace('{high}', w[2]);
+    const rows = raw.map(([see, hear]) => [fill(see), fill(hear)]);
     return `<p class="lede2">${esc(intro)}</p>${table(rows)}
-<p class="hint">Colour means pitch in every Clear look: pink low, purple middle, blue high.</p>
+<p class="hint">Colour means pitch here: ${esc(w[0])} low, ${esc(w[1])} middle, ${esc(w[2])} high.</p>
 ${details('Under the hood', `<h3>How Glowmix listens</h3>${LISTEN}<h3>The shader (GLSL)</h3>${code(look.frag)}`)}`;
   }
 
   // ---------- MilkDrop ----------
   const PRIMER = `
-<p>The Dreamy looks are MilkDrop presets. MilkDrop (Ryan Geiss, 2001, for Winamp) became the most loved visualizer of
+<p>The bonus MilkDrop classics are presets made by the MilkDrop community. MilkDrop (Ryan Geiss, 2001, for Winamp) became the most loved visualizer of
 its era because anyone could write presets; these are the community's, run in WebGL by Butterchurn.</p>
 <ul>
 <li><b>Feedback.</b> Every frame starts from the last frame. It is warped (zoomed, rotated, pushed), dimmed by
