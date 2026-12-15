@@ -42,6 +42,12 @@ WHAT YOU GET (already declared; do not redeclare)
   uniform float uPitch;   where the music's weight is, 0 (bassy) .. 1 (bright)
   uniform float uTravel;  a clock that runs faster when the music is louder; use it for motion
   uniform float uFrame;   frame counter (0..9999), handy as a random seed
+  uniform float uLoud;    true loudness, 0 (about -60 dB) .. 1, NOT auto-levelled: a party reads louder than a chat
+  uniform float uNoise;   0 for clear tones (voices, birds, instruments) .. 1 for hiss (wind, rain, a crowd's roar)
+  uniform float uVoice;   0..1, how speech-like the sound is (talking rises and falls a few times a second)
+  float hist(float x, int k)  the last ~4 minutes, one value a second; x = 0 is four minutes ago, 1 is now;
+                          k = 0 loudness (uLoud), 1 talk (uVoice), 2 noise (uNoise), 3 pitch. For looks with a slow
+                          memory (a tide, tree rings, weather). These suit room sounds through the mic as well as music.
   float spec(float x)     loudness of the pitch at x (0 = lowest, 1 = highest), 0..1, 64 bands
   float peak(float x)     like spec but holds its peaks and falls slowly (for peak markers)
   float wav(float x)      the sound wave itself at x (0..1 across ~a 25 ms window), -1..1
