@@ -157,7 +157,7 @@ look has one colour.</li>
       ['Flower centres flashing', 'a beat'],
       ['Petals turning', 'the music as a whole: louder turns them faster'],
     ]],
-    ripples: ['A pond where every note drops a ripple. Low notes land near the middle, high notes further out on a spiral.', [
+    ripples: ['A pond where every note drops a ripple: high notes land high on the screen, low notes low.', [
       ['A new ripple', 'a note starting: a pitch suddenly getting louder, or sounding on a beat'],
       ['A big, bright ripple', 'a strong note'],
       ['Many ripples crossing', 'lots of notes at once: chords, fast runs'],
@@ -169,16 +169,17 @@ look has one colour.</li>
       ['A knotted tangle', 'a rich, busy sound'],
       ['The shape turning', 'the music as a whole: louder turns it faster'],
     ]],
-    fireworks: ['A fireworks show where every note launches a shell from its place along the bottom: low notes left, high notes right.', [
+    fireworks: ['A fireworks show where every note launches a shell: high notes burst high in the sky, low notes burst low.', [
       ['A shell going up', 'a note starting: a pitch suddenly getting louder, or sounding on a beat'],
-      ['A high, wide burst', 'a strong note'],
+      ['A high burst / a low burst', 'a high note / a low note'],
+      ['A wide, bright burst', 'a strong note'],
       ['Lots of fireworks at once', 'chords, fast runs, a big beat'],
       ['The colour of a burst', 'its note\'s pitch'],
     ]],
     constellation: ['A night sky drawn by the notes: each note lights a star, and notes played one after another are joined into constellations.', [
       ['A new star', 'a note starting'],
       ['A big, bright star', 'a strong note'],
-      ['Stars on the left / right', 'low notes / high notes'],
+      ['Stars high up / low down', 'high notes / low notes'],
       ['Long chains of lines', 'a melody or a run of notes'],
       ['Stars twinkling', 'hi-hats, cymbals, bright sounds'],
     ]],
@@ -191,7 +192,7 @@ look has one colour.</li>
     ink: ['Coloured ink dropped onto water, one drop per note, slowly drifting and fading.', [
       ['A new blot of ink', 'a note starting'],
       ['A wide, bright blot', 'a strong note'],
-      ['Blots on the left / right', 'low notes / high notes'],
+      ['Blots high up / low down', 'high notes / low notes'],
       ['The ink swirling faster', 'louder music'],
     ]],
     spiro: ['A spirograph drawn by three spinning gears, each one sized by part of the sound.', [
@@ -239,7 +240,7 @@ look has one colour.</li>
     ]],
     rain: ['A rainy window at night: blurry city lights behind the glass, raindrops landing on it.', [
       ['A light behind the glass brightening', 'its pitch getting louder (each light has its own pitch)'],
-      ['A raindrop landing', 'a note starting (low notes left, high notes right)'],
+      ['A raindrop landing', 'a note starting (high notes land high, low notes low)'],
       ['A big drop', 'a strong note'],
       ['Drops sliding down', 'time passing since that note'],
     ]],
@@ -303,7 +304,7 @@ look has one colour.</li>
       ['The middle koi growing', 'voices and most instruments'],
       ['The outer koi growing', 'hi-hats, cymbals, bright sounds'],
       ['Tails swishing', 'the beat'],
-      ['Ripples spreading', 'notes starting'],
+      ['Ripples spreading', 'notes starting (high notes high, low notes low)'],
     ]],
     heart: ['A glowing heart that beats along with the song, above a line tracing the sound wave.', [
       ['The heart pumping', 'each beat'],

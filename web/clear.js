@@ -374,13 +374,12 @@ void main() {
   }
   o = vec4(max(col, prev(vUv) * .3), 1.);
 }` },
-    { id: 'ripples', name: 'Pond Ripples', pal: 'ocean', tags: ['💧 every note drops a ripple: low notes in the middle, high notes further out', '📏 stronger notes make bigger waves', '🌈 each ripple glows in its note\'s colour'], frag: `
+    { id: 'ripples', name: 'Pond Ripples', pal: 'ocean', tags: ['💧 every note drops a ripple: high notes high, low notes low', '📏 stronger notes make bigger waves', '🌈 each ripple glows in its note\'s colour'], frag: `
 void main() {
   vec2 p = centred(); float h = 0.; vec3 tint = vec3(0); float tw = .001;
   for (int i = 0; i < 16; i++) {
     vec3 n = note(i); if (n.z < .01) continue;
-    float ang = n.x * 6.28318 * 2.618 + n.x * 1.3, rad = .04 + .36 * n.x;
-    vec2 c = vec2(cos(ang), sin(ang)) * rad;
+    vec2 c = vec2((fract(n.x * 5.7 + n.z * 2.9) - .5) * .8, (n.x - .5) * .8);   // pitch is height
     float r = length(p - c), front = n.y * .32, env = n.z * exp(-n.y * 1.1) * smoothstep(.0, .05, front);
     float band = exp(-pow((r - front) / (.03 + .05 * n.y), 2.));
     float w = sin((r - front) * 70.) * band * env;
@@ -412,13 +411,13 @@ void main() {
   vec3 col = pal(uPitch) * (smoothstep(.006, 0., d) + .35 * exp(-d * 40.)) * (1. + .5 * uBeat) + vec3(1.) * smoothstep(.002, 0., d) * .4;
   o = vec4(max(col, prev(uncentre(p * .985)) * .86), 1.);
 }` },
-    { id: 'fireworks', name: 'Fireworks', pal: 'neon', tags: ['🎆 every note launches a firework, low notes left, high notes right', '📏 stronger notes fly higher and burst wider', '🌈 each one in its note\'s colour'], frag: `
+    { id: 'fireworks', name: 'Fireworks', pal: 'neon', tags: ['🎆 every note launches a firework: high notes burst high, low notes low', '📏 stronger notes fly higher and burst wider', '🌈 each one in its note\'s colour'], frag: `
 void main() {
   vec2 q = grav(), G = gravRes(); float A = G.x / G.y; vec2 p = vec2(q.x * A, q.y);
   vec3 col = vec3(0);
   for (int i = 0; i < 32; i++) {
     vec3 n = note(i); if (n.z < .01 || n.y > 2.5) continue;
-    float x0 = (.08 + .84 * n.x) * A, top = .35 + .3 * n.z, rise = .28;
+    float x0 = (.08 + .84 * fract(n.x * 6.13 + n.z * 3.7)) * A, top = .22 + .6 * n.x, rise = .28;   // high notes burst high
     vec3 c = pal(n.x);
     if (n.y < rise) { float u = n.y / rise; vec2 sh = vec2(x0, top * u * (2. - u)); col += c * smoothstep(.007, 0., length(p - sh)) * 1.4; continue; }
     float tb = n.y - rise, R = tb * (.22 + .3 * n.z) / (1. + tb * 2.), fade = exp(-tb * 1.8) * smoothstep(32., 22., float(i));
@@ -432,15 +431,15 @@ void main() {
   }
   o = vec4(max(col, prev(vUv) * .9), 1.);
 }` },
-    { id: 'constellation', name: 'Constellations', pal: 'ice', tags: ['⭐ every note becomes a star: low notes left, high notes right', '🔗 notes played one after another are joined by lines', '✨ highs → the stars twinkle'], frag: `
+    { id: 'constellation', name: 'Constellations', pal: 'ice', tags: ['⭐ every note becomes a star: high notes high, low notes low', '🔗 notes played one after another are joined by lines', '✨ highs → the stars twinkle'], frag: `
 float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)); }
 void main() {
   vec2 p = centred(), F = fitScale() * .5; vec3 col = vec3(0);
   vec2 lastP = vec2(0); float lastA = 99.;
   for (int i = 0; i < 24; i++) {
     vec3 n = note(i); if (n.z < .01) break;
-    // Where a star sits comes from its note alone: pitch across, and a height worked out from pitch and strength.
-    vec2 sp = vec2((n.x - .5) * 1.8 * F.x, (fract(n.x * 7.31 + n.z * 3.17) - .5) * 1.7 * F.y);
+    // Where a star sits comes from its note alone: pitch is height, and a fixed sideways scatter.
+    vec2 sp = vec2((fract(n.x * 7.31 + n.z * 3.17) - .5) * 1.8 * F.x, (n.x - .5) * 1.7 * F.y);
     float life = exp(-n.y * .6) * smoothstep(24., 16., float(i)), d = length(p - sp); vec3 c = pal(n.x);
     col += c * (smoothstep(.005 + .01 * n.z, 0., d) * 1.5 + exp(-d * 60.) * .5) * life;
     col += c * life * (exp(-abs(p.x - sp.x) * 500.) + exp(-abs(p.y - sp.y) * 500.)) * exp(-d * 22.) * (.3 + .9 * uTreb);
@@ -466,14 +465,14 @@ void main() {
   }
   o = vec4(col, 1.);
 }` },
-    { id: 'ink', name: 'Ink Bloom', pal: 'candy', tags: ['🎨 every note drops ink: low notes left, high notes right', '📏 stronger notes spread wider', '💧 the ink slowly drifts and fades'], frag: `
+    { id: 'ink', name: 'Ink Bloom', pal: 'candy', tags: ['🎨 every note drops ink: high notes high, low notes low', '📏 stronger notes spread wider', '💧 the ink slowly drifts and fades'], frag: `
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 void main() {
   vec2 p = centred(), F = fitScale() * .5; vec3 col = vec3(0);
   for (int i = 0; i < 12; i++) {
     vec3 n = note(i); if (n.z < .01) break; if (n.y > 1.6) continue;
-    vec2 c = vec2((n.x - .5) * 1.7 * F.x, (fract(n.x * 5.13 + n.z * 2.71) - .5) * 1.4 * F.y), d = p - c;
+    vec2 c = vec2((fract(n.x * 5.13 + n.z * 2.71) - .5) * 1.7 * F.x, (n.x - .5) * 1.4 * F.y), d = p - c;   // pitch is height
     float r = length(d), R = .03 + .2 * n.z * sqrt(n.y / 1.6 + .03);
     float edge = R * (.75 + .5 * vnoise(d / R * 2.2 + n.x * 37.));
     float blot = smoothstep(edge, edge * .55, r), rim = smoothstep(.018, 0., abs(r - edge));
@@ -623,7 +622,7 @@ void main() {
   }
   for (int i = 0; i < 24; i++) {
     vec3 n = note(i); if (n.z < .01) break; if (n.y > 4.) continue;
-    vec2 c = vec2((n.x - .5) * 1.8 * F.x, (fract(n.x * 3.7 + n.z * 5.3) - .35) * 1.5 * F.y - n.y * n.y * .03);
+    vec2 c = vec2((fract(n.x * 3.7 + n.z * 5.3) - .5) * 1.8 * F.x, (n.x - .4) * 1.5 * F.y - n.y * n.y * .03);   // pitch is height
     float R = .009 + .016 * n.z, r = length((p - c) * vec2(1., .85)), life = (1. - n.y / 4.) * smoothstep(24., 16., float(i));
     col = mix(col, vec3(.015) + pal(n.x) * .3, smoothstep(R, R * .7, r) * .85 * life);
     col += vec3(1.) * smoothstep(R * .45, 0., length(p - c - vec2(-R * .3, R * .35))) * .8 * life;
@@ -820,7 +819,7 @@ void main() {
   // Ripples from the latest notes.
   for (int i = 0; i < 8; i++) {
     vec3 n = note(i); if (n.z < .01) break; if (n.y > 2.5) continue;
-    vec2 c = vec2((n.x - .5) * .8, (fract(n.x * 4.7 + n.z * 2.3) - .5) * .7);
+    vec2 c = vec2((fract(n.x * 4.7 + n.z * 2.3) - .5) * .8, (n.x - .5) * .7);   // pitch is height
     float r = length(p - c), w = sin((r - n.y * .25) * 90.) * exp(-pow((r - n.y * .25) / .04, 2.)) * n.z * exp(-n.y * 1.5);
     col += vec3(.4, .6, .7) * max(w, 0.) * .5;
   }

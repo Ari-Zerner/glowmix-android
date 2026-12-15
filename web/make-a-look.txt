@@ -51,6 +51,9 @@ WHAT YOU GET (already declared; do not redeclare)
                           louder, or a sounding pitch on a beat. Use it for things that start on a note and grow
                           (ripples, fireworks, stars). Never use random numbers for timing: everything should follow
                           the sound.
+                          Where a look places notes freely, put pitch on height: high notes high, low notes low
+                          (scatter them sideways with something fixed, e.g. fract(n.x * 7.31 + n.z * 3.17)). Rows
+                          of bands, like an equaliser, can still run low to high from left to right.
   vec3 pal(float x)       the look's palette colour for pitch x (0 low .. 1 high)
   float hash(vec2 p)      a pseudo-random number 0..1
   vec3 prev(vec2 uv)      the previous frame at uv, very slightly darkened (for trails and feedback)
