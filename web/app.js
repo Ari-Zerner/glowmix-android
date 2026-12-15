@@ -130,7 +130,7 @@ function describe(id, announce) {
 
 // ---------- drawing ----------
 const canvas = $('c2');
-let audioCtx = null, ready = false, lastSwitch = 0, started = false, silentAt = 0;
+let audioCtx = null, ready = false, lastSwitch = 0, started = false;
 // Battery (Ari, #visualizer 7075: "It's killer on my phone"). The glows are soft, so phones draw at most one pixel per
 // screen point (a Pixel's 2.6x would be ~7x the work), never faster than 60 fps (90/120 Hz screens would add half
 // again), and ~12 fps while nothing is playing. Battery saver halves both.
@@ -300,9 +300,8 @@ function frame(t) {
   // Changes land on a beat; with the tempo locked, on a multiple of 8 beats since the last change, so they keep
   // following the song's phrases (or 6 s late at most).
   if (S.onBeat) beatsSince++;
-  // Without now-playing info (web, mic), a song change is the sound coming back after 1.5 s or more of silence.
-  if (S.silent) { if (!silentAt) silentAt = t; }
-  else { if (silentAt && t - silentAt > 1500 && !np && settings.interval === SONG && !newSong) newSong = t; silentAt = 0; }
+  // Without now-playing info (web, mic, sound capture without notification access), the sound engine spots song breaks.
+  if (S.songBreak && !np && settings.interval === SONG && !newSong) newSong = t;
   const due = settings.interval > 0 && t - lastSwitch > settings.interval * 1000;
   if (due && ((S.onBeat && (!S.tempo || beatsSince % 8 === 0)) || t - lastSwitch > settings.interval * 1000 + 6000)) next();
   // A new song gets a new look, on its first beat (or after 3 s).

@@ -49,6 +49,8 @@
   const raw = new Float32Array(BANDS), prevRaw = new Float32Array(BANDS), peakHold = new Float32Array(BANDS);
   let agc = 0.02, fluxAvg = 0, fluxVar = 0, lastBeatT = 0, lastT = 0;
   let bassFast = 0, bassSlow = 0, lvlFast = 0, lvlSlow = 0;
+  // Song breaks: how loud this song usually is, and when the sound last fell well below that.
+  let loud = 0, pw = 0, dipAt = 0, dipQuiet = 0, soundFor = 0;
   // Beat clock: onset strength sampled at ~60 Hz for the last 6 s; autocorrelation finds the period, a comb finds the phase.
   const ENV = 384, env = new Float32Array(ENV), envT = new Float64Array(ENV);
   let envPos = 0, envCount = 0, period = 0, nextBeat = 0, conf = 0, sinceTempo = 0;
@@ -100,6 +102,7 @@
     agc = top > agc ? agc + (top - agc) * Math.min(1, dt * 6) : agc * Math.pow(0.5, dt / 8);
     agc = Math.max(agc, 0.012);
     S.silent = rms < 0.004;
+    songBreak(rms, t, dt);
     const g = S.gain / agc;
     const atk = Math.min(1, dt * 30), rel = Math.min(1, dt * 7);
     let wsum = 0, psum = 0;
@@ -152,6 +155,25 @@
     if (S.silent) { S.bass *= 0.9; S.mid *= 0.9; S.treb *= 0.9; S.level *= 0.9; }
     return S;
   };
+  // A song break is the sound coming back after a gap: 0.4 s of silence, 0.7 s far below the song's usual loudness,
+  // or a fade-out then a short silence. At most one per 40 s of sound, so a song's own stops
+  // and quiet bridges rarely count. S.songBreak is true for the one frame the sound returns.
+  function songBreak(rms, t, dt) {
+    S.songBreak = false;
+    pw += (rms * rms - pw) * Math.min(1, dt / 0.3);   // loudness over the last ~0.3 s, so single drum hits don't end a dip
+    const lvl = Math.sqrt(pw), silent = rms < 0.004;
+    if (silent || lvl < loud * 0.15) {
+      if (!dipAt) { dipAt = t; dipQuiet = 0; }
+      if (silent) dipQuiet += dt;
+      return;   // the song's loudness isn't learned from the gap
+    }
+    if (dipAt) {
+      const gap = t - dipAt; dipAt = 0;
+      if (soundFor > 40 && (gap >= 700 || dipQuiet >= 0.4 || (gap >= 400 && dipQuiet >= 0.2))) { S.songBreak = true; soundFor = 0; loud = lvl; }
+    }
+    soundFor += dt;
+    loud += (lvl - loud) * Math.min(1, dt / (!loud ? 0.5 : lvl > loud ? 8 : 40));   // rises in ~8 s, sinks slowly so a fade-out stands out
+  }
   S.sinceBeat = (t) => t - lastBeatT;
   window.GlowSound = S;
 })();
