@@ -80,14 +80,6 @@ class MainActivity : Activity() {
             override fun onConsoleMessage(m: ConsoleMessage): Boolean { Log.i(OutputAudio.TAG, "js: ${m.message()}"); return true }
         }
         setContentView(web)
-        // A tall 3-button navigation bar would cover the bottom controls: keep the page above it. The thin
-        // gesture handle is left over the picture.
-        web.setOnApplyWindowInsetsListener { v, insets ->
-            val nav = insets.getInsets(WindowInsets.Type.navigationBars())
-            val tall = nav.bottom > 32 * resources.displayMetrics.density || nav.left > 0 || nav.right > 0
-            if (tall) v.setPadding(nav.left, 0, nav.right, nav.bottom) else v.setPadding(0, 0, 0, 0)
-            insets
-        }
         web.loadUrl("https://$HOST/index.html")   // settings and favourites live in the page's localStorage
 
         if (Build.VERSION.SDK_INT >= 33) {
@@ -133,12 +125,8 @@ class MainActivity : Activity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive() }
 
     private fun immersive() {
-        // Hide only the status bar. The navigation bar stays (see-through, over black) because that's where
-        // Android shows its "rotate" button when the phone is on rotation lock; hiding it suppressed that button.
-        window.isNavigationBarContrastEnforced = false
         window.insetsController?.let {
-            it.hide(WindowInsets.Type.statusBars())
-            it.show(WindowInsets.Type.navigationBars())
+            it.hide(WindowInsets.Type.systemBars())
             it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
     }
