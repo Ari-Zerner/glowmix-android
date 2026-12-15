@@ -103,7 +103,7 @@ void main() {
   col += pal(uPitch) * (1. - smoothstep(0., r0, r)) * .18 * uBass;
   o = vec4(max(col, prev(uncentre(p * .984)) * .86), 1.);
 }` },
-    { id: 'scope', name: 'Oscilloscope', tags: ['〰 the sound wave itself', '⚡ fast wiggles = high notes', '🌈 colour = the main pitch'], frag: `
+    { id: 'scope', trail: 0, name: 'Oscilloscope', tags: ['〰 the sound wave itself', '⚡ fast wiggles = high notes', '🌈 colour = the main pitch'], frag: `
 void main() {
   // The wave runs along the long side of the screen (down an upright phone), wiggling across the short side,
   // so it uses the room without being stretched.
@@ -115,7 +115,7 @@ void main() {
   vec3 pv = prev(longToUv(q - vec2(0., sign(a) * .004))) * .9;
   o = vec4(max(col, pv), 1.);
 }` },
-    { id: 'circle', name: 'Sound Circle', tags: ['〰 the sound wave, wrapped in a circle', '🥁 bass → it grows', '🎹 mids → it turns'], frag: `
+    { id: 'circle', trail: 0, name: 'Sound Circle', tags: ['〰 the sound wave, wrapped in a circle', '🥁 bass → it grows', '🎹 mids → it turns'], frag: `
 void main() {
   vec2 p = centred(); float r = length(p), x = atan(p.y, p.x) / 6.28318 + .5;
   float xx = x < .5 ? x * 2. : 2. - x * 2.;
@@ -127,23 +127,32 @@ void main() {
     { id: 'bloom', name: 'Bass Bloom', tags: ['🥁 bass → the centre swells', '💥 each beat → a ring flies out', '✨ highs → sparkles'], frag: `
 void main() {
   vec2 p = centred(); float r = length(p);
-  float R = .04 + .08 * uBass + .2 * uBassHit;
+  float R = .06 + .16 * uBass + .12 * uBassHit;
   vec3 c = pal(.08 + .3 * uMid);
-  vec3 col = c * (smoothstep(R, R * .55, r) * .9 + exp(-max(0., r - R) * 14.) * .3 * uBass);
-  col += pal(uPitch) * smoothstep(.014, 0., abs(r - R - .014)) * smoothstep(.6, 1., uBeat) * 2.;
-  float h = hash(floor(vUv * uRes / 7.) + floor(uTime * 18.));
-  col += pal(.95) * step(1. - .05 * uTreb * uTreb, h) * smoothstep(.12, .45, r);
-  o = vec4(max(col, prev(uncentre(p * .962)) * .92), 1.);
+  vec3 col = c * (smoothstep(R, R * .4, r) * (.6 + .6 * uLevel) + exp(-max(0., r - R) * 9.) * .45 * (.3 + uBass));
+  // Rings fly out from it, one per beat, sharp because they're drawn fresh.
+  float ph = fract(uDance);
+  for (int j = 0; j < 4; j++) {
+    float age = float(j) + ph, rr = R + .13 * age;
+    col += pal(fract(uPitch + .1 * float(j))) * smoothstep(.009, 0., abs(r - rr)) * exp(-age * .7) * (.9 + 1.6 * uLevel) * (j == 0 ? 1. + smoothstep(.6, 1., uBeat) : 1.);
+  }
+  // Sparkles at fixed points, each lit by its own slice of the highs.
+  vec2 g = p * 22., id = floor(g), f = fract(g) - .5, off = vec2(hash(id + 1.7), hash(id + 5.3)) - .5;
+  col += pal(.95) * smoothstep(.13, 0., length(f - off * .6)) * step(.86, hash(id)) * smoothstep(.25, .8, spec(.65 + .35 * hash(id + 9.))) * smoothstep(.15, .4, r);
+  o = vec4(col, 1.);
 }` },
     { id: 'tunnel', name: 'Beat Tunnel', tags: ['💥 each beat → a bright ring rushes at you', '⚡ louder → faster', '🌈 colour = the main pitch'], frag: `
 void main() {
-  vec2 p = centred(); float r = length(p);
-  float sp = 1.012 + .02 * uLevel + .06 * uHit + .035 * uBeat;
-  vec3 pv = prev(uncentre(p / sp)) * .982;
-  float d = max(abs(p.x), abs(p.y));
-  vec3 col = pal(uPitch) * smoothstep(.008, 0., abs(d - .045)) * (.03 + .15 * uLevel + smoothstep(.8, 1., uBeat) * (1.4 + uBassHit));
-  col += pal(uPitch) * smoothstep(.04, 0., r) * .5 * uBassHit;
-  o = vec4(max(col, pv), 1.);
+  // A ring is born on each beat and rushes out at you, drawn fresh every frame so it stays sharp.
+  vec2 p = centred(); float d = max(abs(p.x), abs(p.y));
+  float ph = fract(uDance); vec3 col = vec3(0);
+  for (int j = 0; j < 7; j++) {
+    float age = float(j) + ph, rd = .035 * pow(1.75, age), w = .0035 * (1. + age * .9);
+    float b = exp(-age * .28) * (.7 + 1.6 * uLevel) + (j == 0 ? smoothstep(.6, 1., uBeat) * (1. + uBassHit) : 0.);
+    col += pal(fract(uPitch + float(j) * .06)) * (smoothstep(w, 0., abs(d - rd)) + .25 * exp(-abs(d - rd) / w * .35)) * b;
+  }
+  col += pal(uPitch) * smoothstep(.05, 0., length(p)) * (.15 + .6 * uBassHit);
+  o = vec4(col, 1.);
 }` },
     { id: 'waterfall', name: 'Song Waterfall', pal: 'ocean', tags: ['🎼 the song so far pours down from the top', '🎚 low notes left, high notes right', '💡 brighter = louder'], frag: `
 void main() {
@@ -159,8 +168,8 @@ void main() {
     vec2 g = p * sc + float(L) * 17.3, id = floor(g), f = fract(g) - .5;
     vec2 off = vec2(hash(id + 3.1), hash(id + 7.7)) - .5;
     float band = hash(id + 11.), lv = spec(band), dist = length(f - off * .7);
-    float size = .025 + .06 * lv + .03 * uBeat;
-    col += pal(band) * smoothstep(size, 0., dist) * fade * (.25 + 1.5 * lv) * step(.35, hash(id));
+    float size = .035 + .08 * lv + .03 * uBeat;
+    col += pal(band) * (smoothstep(size, 0., dist) + .3 * smoothstep(size * 3., 0., dist)) * fade * (.45 + 2.2 * lv) * step(.35, hash(id));
   }
   o = vec4(max(col, prev(vUv) * .55), 1.);
 }` },
@@ -184,7 +193,7 @@ void main() {
   vec3 pv = kept(gravToUv(q - vec2(0., 1.5 * px))) * .994;
   // Every 6th frame stamp a new line with black beneath it: newer lines hide the older ones scrolling up behind.
   if (mod(uFrame, 6.) < 1.) {
-    float base = .08, yc = base + spec(pitch) * .42 * win;
+    float base = .08, yc = base + spec(pow(pitch, .6)) * .42 * win;   // bass gets a narrower middle, so it isn't one tall block
     if (q.y < yc + 2. * px && q.y > base - 3. * px) {
       float line = smoothstep(2.5 * px, .5 * px, abs(q.y - yc));
       o = vec4(mix(vec3(1.), pal(pitch), .5) * line, 1.); return;
@@ -196,12 +205,12 @@ void main() {
 void main() {
   vec2 q = grav(), G = gravRes(); float px = 1. / G.y;
   float curl = sin(q.y * 9. + uTime * 1.3) * .0012;
-  vec3 pv = kept(gravToUv(q - vec2(curl, 4. * px * (1. + 2.5 * uHit)))) * .986;
+  vec3 pv = kept(gravToUv(q - vec2(curl, 4. * px * (1. + 2.5 * uHit)))) * .99;
   vec3 col = vec3(0);
   if (q.y < .07) {
     int cx = int(clamp(q.x * 64., 0., 63.)); float bx = (float(cx) + .5) / 64., f = texelFetch(uData, ivec2(cx, 5), 0).r;
-    vec2 d = (q - vec2(bx, .035)) * G; float R = min(G.y * .009, G.x / 64. * .5) * (.8 + .6 * f);
-    col = pal(bx) * step(.01, f) * smoothstep(R, R * .2, length(d)) * (1.8 + f);
+    vec2 d = (q - vec2(bx, .035)) * G; float R = min(G.y * .012, G.x / 64. * .6) * (.8 + .6 * f);
+    col = pal(bx) * step(.01, f) * smoothstep(R, R * .2, length(d)) * (2.4 + f);
   }
   o = vec4(max(col, pv), 1.);
 }` },
@@ -216,7 +225,7 @@ void main() {
   float k = .985 - .02 * uBeat;
   o = vec4(max(col, prev(uncentre(p * k)) * .9), 1.);
 }` },
-    { id: 'stereo', name: 'Stereo Scope', stereo: true, tags: ['〰 left and right channels traced against each other', '↕ a tall line = sound in the centre', '↔ wide shapes = wide stereo'], frag: `
+    { id: 'stereo', trail: 0, name: 'Stereo Scope', stereo: true, tags: ['〰 left and right channels traced against each other', '↕ a tall line = sound in the centre', '↔ wide shapes = wide stereo'], frag: `
 void main() {
   vec2 p = centred(); float d = 1e9;
   vec2 a = vec2(0.);
@@ -391,7 +400,7 @@ void main() {
   col += pal(uPitch) * .05 * uBeat;
   o = vec4(col, 1.);
 }` },
-    { id: 'harmono', name: 'Harmonograph', pal: 'ice', tags: ['〰 the sound wave drawn against itself a moment later', '🎵 a pure note → a clean loop; a rich sound → a tangle', '📏 louder → bigger'], frag: `
+    { id: 'harmono', trail: 0, name: 'Harmonograph', pal: 'ice', tags: ['〰 the sound wave drawn against itself a moment later', '🎵 a pure note → a clean loop; a rich sound → a tangle', '📏 louder → bigger'], frag: `
 float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)); }
 void main() {
   vec2 p = centred(); float lag = .03 + .05 * uPitch;
@@ -419,14 +428,15 @@ void main() {
     vec3 n = note(i); if (n.z < .01 || n.y > 2.5) continue;
     float x0 = (.08 + .84 * fract(n.x * 6.13 + n.z * 3.7)) * A, top = .22 + .6 * n.x, rise = .28;   // high notes burst high
     vec3 c = pal(n.x);
-    if (n.y < rise) { float u = n.y / rise; vec2 sh = vec2(x0, top * u * (2. - u)); col += c * smoothstep(.007, 0., length(p - sh)) * 1.4; continue; }
+    if (n.y < rise) { float u = n.y / rise; vec2 sh = vec2(x0, top * u * (2. - u)); col += c * (smoothstep(.009, 0., length(p - sh)) * 1.8 + exp(-length(p - sh) * 60.) * .5); continue; }
     float tb = n.y - rise, R = tb * (.22 + .3 * n.z) / (1. + tb * 2.), fade = exp(-tb * 1.8) * smoothstep(32., 22., float(i));
     vec2 ctr = vec2(x0, top);
     if (length(p - ctr) > R + .05 + .1 * tb * tb) continue;
     // 12 sparks flying out evenly; only the one nearest this pixel's direction can touch it.
     vec2 pd = p - ctr + vec2(0., .1 * tb * tb);
     float off = n.x * 9., k = floor((atan(pd.y, pd.x) - off) / .5236 + .5), a = k * .5236 + off;
-    col += c * smoothstep(.0065, 0., length(pd - vec2(cos(a), sin(a)) * R)) * fade * 1.5;
+    float sd = length(pd - vec2(cos(a), sin(a)) * R);
+    col += c * (smoothstep(.009, 0., sd) * 2. + exp(-sd * 70.) * .6) * fade;
     col += c * exp(-length(p - ctr) * 30.) * .45 * exp(-tb * 8.);
   }
   o = vec4(max(col, prev(vUv) * .9), 1.);
@@ -973,7 +983,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     if (/alongLong\(/.test(l.frag)) list.push({ key: 'dir', name: 'Direction', choices: [[0, 'Follow the screen'], [1, 'Left to right'], [2, 'Top to bottom']], def: 0 });
     else if (/grav\(/.test(l.frag)) list.push({ key: 'dir', name: 'Direction', choices: [[1, 'Upright'], [2, 'Sideways'], [0, 'Follow the screen']], def: 1 });
     (l.opts || []).slice(0, 2).forEach((o, i) => list.push(Object.assign({ key: 'opt' + i }, o)));
-    if (/prev\(/.test(l.frag)) list.push({ key: 'trail', name: 'Trails', choices: [[1, 'Normal'], [0.8, 'Short'], [0, 'None']], def: 1 });
+    if (/prev\(/.test(l.frag)) list.push({ key: 'trail', name: 'Trails', choices: [[1, 'Normal'], [0.8, 'Short'], [0, 'None']], def: l.trail != null ? l.trail : 1 });   // line looks default to none: trails wash a thin line out (Ari 7290)
     list.push({ key: 'punch', name: 'Beats', choices: [[0.5, 'Gentle'], [1, 'Normal'], [1.6, 'Strong']], def: 1 });
     return list;
   }
