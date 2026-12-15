@@ -5,6 +5,7 @@
 
 const $ = (id) => document.getElementById(id);
 const ANDROID = typeof window.GlowAudio !== 'undefined';
+const MAC = /Macintosh|Mac OS X/.test(navigator.userAgent) && !('ontouchend' in document);
 const FFT = 1024;
 const BLEND = 1;              // fade into the next look (CL.show does the fade)
 const UI_HIDE_MS = 3500;
@@ -248,7 +249,12 @@ function disconnectStream() {
 }
 async function useTab() {
   // Chrome needs video in the request; we drop it right away and keep only the audio.
-  const s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, systemAudio: 'include', selfBrowserSurface: 'exclude' });
+  // Browsers always show their share picker; these hints open it on the choice that carries sound with audio already on,
+  // so it's one click: the whole screen on Windows/ChromeOS/Linux (system audio), a tab on Macs (where only tabs reliably share sound).
+  const s = await navigator.mediaDevices.getDisplayMedia({
+    video: { displaySurface: MAC ? 'browser' : 'monitor', frameRate: 1, width: 320 },
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
+    systemAudio: 'include', windowAudio: 'system', selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'include', preferCurrentTab: false });
   s.getVideoTracks().forEach((t) => { t.stop(); s.removeTrack(t); });
   if (!s.getAudioTracks().length) throw new Error('noaudio');
   connectStream(s, 'shared audio');
@@ -816,6 +822,8 @@ if (APK_OFFER) { $('apk-row').hidden = false; $('get-app-pill').hidden = false; 
 function openStart() {
   started = false;
   $('start').hidden = false; $('start-err').hidden = true;
+  const MACHINT = MAC ? 'Pick the tab playing music (e.g. open.spotify.com), then Share.' : 'Pick your screen, then Share. Sound comes along.';
+  $('tab-hint').textContent = /Firefox|Safari/.test(navigator.userAgent) && !/Chrome|Edg/.test(navigator.userAgent) ? 'This browser can\'t share sound. Chrome or Edge can, or use the microphone.' : MACHINT;
   const canTab = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad/i.test(navigator.userAgent);
   $('src-tab').hidden = !canTab; $('tab-hint').hidden = !canTab;
   $('get-apk').hidden = !APK_OFFER; $('apk-hint').hidden = !APK_OFFER;
@@ -833,7 +841,7 @@ async function pick(fn) {
   catch (e) {
     log('source failed', e);
     const err = $('start-err'); err.hidden = false;
-    err.textContent = e && e.message === 'noaudio' ? 'No audio came with that share. Try again and switch on "Share tab audio".'
+    err.textContent = e && e.message === 'noaudio' ? (MAC ? 'No sound came with that. Try again and pick a tab, like the one playing Spotify.' : 'No sound came with that. Try again and keep "Share system audio" on.')
       : e && e.name === 'NotAllowedError' ? 'Permission was declined. Try again, or pick another option.'
       : "That didn't work here. Try another option.";
   }
