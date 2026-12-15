@@ -84,7 +84,7 @@ function describe(id, announce) {
 
 // ---------- drawing ----------
 const canvas = $('c2');
-let audioCtx = null, ready = false, lastSwitch = 0, started = false;
+let audioCtx = null, ready = false, lastSwitch = 0, started = false, silentAt = 0;
 // Battery (Ari, #visualizer 7075: "It's killer on my phone"). The glows are soft, so phones draw at most one pixel per
 // screen point (a Pixel's 2.6x would be ~7x the work), never faster than 60 fps (90/120 Hz screens would add half
 // again), and ~12 fps while nothing is playing. Battery saver halves both.
@@ -254,6 +254,9 @@ function frame(t) {
   // Changes land on a beat; with the tempo locked, on a multiple of 8 beats since the last change, so they keep
   // following the song's phrases (or 6 s late at most).
   if (S.onBeat) beatsSince++;
+  // Without now-playing info (web, mic), a song change is the sound coming back after 1.5 s or more of silence.
+  if (S.silent) { if (!silentAt) silentAt = t; }
+  else { if (silentAt && t - silentAt > 1500 && !np && settings.interval === SONG && !newSong) newSong = t; silentAt = 0; }
   const due = settings.interval > 0 && t - lastSwitch > settings.interval * 1000;
   if (due && ((S.onBeat && (!S.tempo || beatsSince % 8 === 0)) || t - lastSwitch > settings.interval * 1000 + 6000)) next();
   // A new song gets a new look, on its first beat (or after 3 s).
@@ -293,7 +296,7 @@ function hideCurrent() {
 let lastInterval = settings.interval || 20;
 function toggleCycle() {
   if (settings.interval > 0) { lastInterval = settings.interval; settings.interval = 0; toast('⏸ Holding this look until you swipe'); }
-  else { settings.interval = lastInterval || 20; lastSwitch = performance.now(); toast(`▶️ New look every ${label(INTERVALS, settings.interval)}`); }
+  else { settings.interval = lastInterval || 20; lastSwitch = performance.now(); toast(`▶️ New look ${label(INTERVALS, settings.interval).toLowerCase()}`); }
   store.set('interval', settings.interval); updateCycle(); renderChips();
 }
 
@@ -702,7 +705,8 @@ document.addEventListener('keydown', (e) => {
 });
 
 // Settings controls: tappable chips, each saying in words what it does.
-const INTERVALS = [[10, '10 s'], [20, '20 s'], [30, '30 s'], [60, '1 min'], [0, 'Only when I swipe']];
+const SONG = 99999;   // 'Each new song': an interval so long only a song change (or a swipe) changes the look
+const INTERVALS = [[10, 'Every 10 s'], [20, 'Every 20 s'], [30, 'Every 30 s'], [60, 'Every minute'], [SONG, 'Each new song'], [0, 'Only when I swipe']];
 const label = (opts, v) => (opts.find((o) => o[0] === v) || [v, String(v)])[1];
 const CHIPS = {
   's-interval': { key: 'interval', opts: () => INTERVALS,

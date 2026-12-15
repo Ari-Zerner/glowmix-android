@@ -74,7 +74,7 @@ look has one colour.</li>
       ['Dim, steady walls', 'the music between beats'],
       ['The rings\' colour', 'whether the music is mostly low ({low}) or high ({high})'],
     ]],
-    waterfall: ['A picture of the song so far: each moment is painted at the bottom and scrolls up.', [
+    waterfall: ['A picture of the song so far: each moment is painted at the top and pours down.', [
       ['Left to right', 'low to high pitch'],
       ['A short bright stripe', 'a drum hit'],
       ['A long line', 'a held note'],

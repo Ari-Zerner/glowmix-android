@@ -145,11 +145,11 @@ void main() {
   col += pal(uPitch) * smoothstep(.04, 0., r) * .5 * uBassHit;
   o = vec4(max(col, pv), 1.);
 }` },
-    { id: 'waterfall', name: 'Song Waterfall', tags: ['🎼 the song so far scrolls up', '🎚 low notes left, high notes right', '💡 brighter = louder'], frag: `
+    { id: 'waterfall', name: 'Song Waterfall', pal: 'ocean', tags: ['🎼 the song so far pours down from the top', '🎚 low notes left, high notes right', '💡 brighter = louder'], frag: `
 void main() {
   vec2 q = grav(); float px = 1. / gravRes().y;
-  if (q.y < 2.5 * px) { float v = spec(q.x); o = vec4(pal(q.x) * v * v * 1.35, 1.); return; }
-  o = vec4(kept(gravToUv(q - vec2(0., 2. * px))) * .996, 1.);
+  if (q.y > 1. - 2.5 * px) { float v = spec(q.x); o = vec4(pal(q.x) * v * v * 1.35, 1.); return; }   // now, at the top
+  o = vec4(kept(gravToUv(q + vec2(0., 2. * px))) * .996, 1.);   // everything earlier falls down
 }` },
     { id: 'stars', name: 'Star Rush', tags: ['⚡ louder → you fly faster', '✨ each star glows with its own pitch', '💥 beats → stars flare'], frag: `
 void main() {
