@@ -318,6 +318,52 @@ look has one colour.</li>
       ['The sky flashing', 'a beat'],
       ['The moon swelling', 'bass'],
     ]],
+    chatter: ['Bubbles for the sounds around you: each sound blows one, at the height of its pitch, and it drifts up and fades.', [
+      ['A new bubble', 'a sound starting: a word, a laugh, a clink (high sounds high, low sounds low)'],
+      ['A bigger bubble', 'a louder sound'],
+      ['White fizz', 'hiss and clatter: a crowd, wind, running water'],
+      ['A soft glow behind', 'talking'],
+    ]],
+    chorus: ['Hills at dawn. High sounds fly off as birds; steady hiss becomes mist.', [
+      ['A bird taking off', 'a chirp or other high sound (higher ones fly higher)'],
+      ['Mist over the hills', 'wind, rain, traffic, any steady hiss'],
+      ['A brighter dawn', 'the world getting louder over the last few seconds'],
+    ]],
+    fireflies: ['A dark field where every sound lights a firefly, which glows, drifts and fades.', [
+      ['A firefly lighting up', 'a sound starting (high sounds high, low sounds low)'],
+      ['A brighter firefly', 'a louder sound'],
+      ['The grass swaying more', 'the room getting louder'],
+    ]],
+    voicetrail: ['The main pitch drawn as a ribbon that flows left, so you can see the last few seconds of who was talking.', [
+      ['The ribbon moving up and down', 'the main pitch: high voices high, low voices low'],
+      ['A thick, glowing ribbon', 'talking'],
+      ['A hazy band around it', 'hiss and background noise'],
+      ['Thin lines underneath', 'music and other steady tones'],
+    ]],
+    tide: ['The last four minutes of loudness as a tide, oldest on the left, now on the right.', [
+      ['The tide rising', 'the room getting louder'],
+      ['Warmer, brighter colours', 'talking'],
+      ['Cooler colours', 'hiss and roar: a crowd, wind, rain'],
+      ['Sparkles at the right edge', 'laughter and sudden noises'],
+    ]],
+    meadow: ['A garden of the last four minutes: each stretch of talk grows a flower, newest on the right.', [
+      ['A taller flower', 'more, and louder, talking at that moment'],
+      ['Its colour', 'how high the voices were'],
+      ['No flower', 'a quiet stretch'],
+      ['The flowers swaying', 'how loud it is now'],
+    ]],
+    treerings: ['The last four minutes as tree rings: the oldest in the middle, now growing at the edge.', [
+      ['A bright ring', 'a loud moment'],
+      ['A warmer ring', 'talking'],
+      ['A rough, jagged ring', 'hiss and noise'],
+      ['The glowing outer edge', 'how loud it is right now'],
+    ]],
+    weather: ['The last two minutes blowing past as weather, now on the right.', [
+      ['Clouds', 'talking (louder → darker, lower clouds)'],
+      ['Rain', 'hiss and noise'],
+      ['A clear sky with stars and the moon', 'a quiet room'],
+      ['Lightning', 'a sudden loud moment'],
+    ]],
   };
   // Rows are written [what you see, what you hear] and shown hear → see (Ari, #visualizer 6980: more intuitive).
   const table = (rows) => '<table class="seehear"><tr><th>You hear</th><th></th><th>You see</th></tr>' +

@@ -84,7 +84,7 @@ def browser_mode(b, url):
     lit = canvas_lit(p); check('browser: clear look draws', lit > 0.5, f'avg={lit:.1f} on {p.evaluate("window.__glowmix.preset")}')
     p.keyboard.press('l'); p.wait_for_timeout(300)
     check('browser: L opens the look picker with every look', p.is_visible('#picker') and p.locator('#pk-grid .pk:not(.pk-make)').count() == p.evaluate('GlowClear.LOOKS.length'))
-    check('browser: tabs are All, Classic, Scenes and Loved', [t.split(' (')[0] for t in p.locator('#pk-tabs .chip').all_inner_texts()] == ['All', 'Classic', 'Scenes', '♥ Loved'], str(p.locator('#pk-tabs .chip').all_inner_texts()))
+    check('browser: tabs are All, Classic, Scenes, Sounds around you and Loved', [t.split(' (')[0] for t in p.locator('#pk-tabs .chip').all_inner_texts()] == ['All', 'Classic', 'Scenes', 'Sounds around you', '♥ Loved'], str(p.locator('#pk-tabs .chip').all_inner_texts()))
     p.fill('#pk-search', 'bass'); p.wait_for_timeout(300)
     n = p.locator('#pk-grid .pk').count(); check('browser: search finds looks by what moves them', 0 < n < p.evaluate('GlowClear.LOOKS.length'), f'n={n}')
     p.fill('#pk-search', ''); p.click('#pk-tabs .chip:has-text("Scenes")'); p.wait_for_timeout(200)

@@ -51,6 +51,8 @@
   let bassFast = 0, bassSlow = 0, lvlFast = 0, lvlSlow = 0;
   // Song breaks: how loud this song usually is, and when the sound last fell well below that.
   let loud = 0, pw = 0, dipAt = 0, dipQuiet = 0, soundFor = 0;
+  // Room sounds (talk, parties, nature): how noisy vs tonal, how speech-like, how loud in absolute terms.
+  let envFast = 0, envSlow = 0, modPow = 0, envMean = 0;
   // Beat clock: onset strength sampled at ~60 Hz for the last 6 s; autocorrelation finds the period, a comb finds the phase.
   const ENV = 384, env = new Float32Array(ENV), envT = new Float64Array(ENV);
   let envPos = 0, envCount = 0, period = 0, nextBeat = 0, conf = 0, sinceTempo = 0;
@@ -103,6 +105,7 @@
     agc = Math.max(agc, 0.012);
     S.silent = rms < 0.004;
     songBreak(rms, t, dt);
+    room(rms, dt);
     const g = S.gain / agc;
     const atk = Math.min(1, dt * 30), rel = Math.min(1, dt * 7);
     let wsum = 0, psum = 0;
@@ -173,6 +176,23 @@
     }
     soundFor += dt;
     loud += (lvl - loud) * Math.min(1, dt / (!loud ? 0.5 : lvl > loud ? 8 : 40));   // rises in ~8 s, sinks slowly so a fade-out stands out
+  }
+  // S.loud: absolute loudness, 0 (about -60 dB) to 1 (full scale), not auto-gained, so a party reads louder than a chat.
+  // S.noise: 0 for clear tones (voices, birds, instruments) to 1 for hiss (wind, rain, a crowd's roar).
+  // S.voice: how speech-like the sound is: mid-range energy rising and falling at syllable rate (~3-7 times a second).
+  function room(rms, dt) {
+    const db = rms > 1e-5 ? 20 * Math.log10(rms) : -100;
+    S.loud = (S.loud || 0) + (Math.max(0, Math.min(1, (db + 60) / 60)) - (S.loud || 0)) * Math.min(1, dt * 6);
+    let lg = 0, ar = 0, n = 0;
+    for (let b = 10; b < 56; b++) { const v = raw[b] + 1e-6; lg += Math.log(v); ar += v; n++; }
+    const flat = S.silent ? 0 : Math.exp(lg / n) / (ar / n);
+    S.noise = (S.noise || 0) + (Math.max(0, Math.min(1, (flat - 0.45) / 0.35)) - (S.noise || 0)) * Math.min(1, dt * 3);
+    let mid = 0; for (let b = 16; b < 40; b++) mid += raw[b];
+    envFast += (mid - envFast) * Math.min(1, dt / 0.04); envSlow += (mid - envSlow) * Math.min(1, dt / 0.22);
+    envMean += (mid - envMean) * Math.min(1, dt / 1.5);
+    const m = envFast - envSlow; modPow += (m * m - modPow) * Math.min(1, dt / 0.6);
+    const idx = envMean > 1e-4 ? Math.sqrt(modPow) / envMean : 0;
+    S.voice = (S.voice || 0) + ((S.silent ? 0 : Math.min(1, Math.max(0, idx * 2.2 - 0.15)) * (1 - 0.3 * (S.noise || 0))) - (S.voice || 0)) * Math.min(1, dt * 2);
   }
   S.sinceBeat = (t) => t - lastBeatT;
   window.GlowSound = S;

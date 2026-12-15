@@ -8,19 +8,23 @@
 precision highp float;
 uniform sampler2D uPrev, uData;
 uniform vec2 uRes;
+uniform float uLoud, uNoise, uVoice;   // room sounds: absolute loudness, hiss vs tone, how speech-like (0-1)
 uniform float uTime, uBass, uMid, uTreb, uLevel, uBeat, uPitch, uTravel, uFrame, uBassHit, uHit, uDance;
 uniform float uDir, uTrail, uOpt0, uOpt1;   // Adjust panel: direction, trails, and the look's own two options
 in vec2 vUv; out vec4 o;
 float asp() { return uRes.x / uRes.y; }
-float spec(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., .5 / 6.)).r; }
-float peak(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., 1.5 / 6.)).r; }
+float spec(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., .5 / 10.)).r; }
+float peak(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 63. / 256. + .5 / 256., 1.5 / 10.)).r; }
 // The 32 most recent notes, newest first: x = pitch 0..1, y = seconds since it started, z = strength 0..1.
 // A note is a pitch suddenly getting louder, or a sounding pitch on a beat. Slots past the last note have z = 0.
 uniform vec3 uNotes[32];   // a uniform array: much cheaper per pixel than reading them from the data texture
 vec3 note(int i) { return uNotes[i]; }
 // The wave with hiss and cymbals filtered out (128 points): tones draw clean curves.
-float swav(float x) { return texture(uData, vec2((128. + clamp(x, 0., 1.) * 127. + .5) / 256., .5 / 6.)).r; }
-float wav(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 255. / 256. + .5 / 256., 2.5 / 6.)).r; }
+float swav(float x) { return texture(uData, vec2((128. + clamp(x, 0., 1.) * 127. + .5) / 256., .5 / 10.)).r; }
+// The last ~4 minutes, one slot a second, for looks with a slow memory: k = 0 loudness, 1 talk, 2 noise, 3 pitch.
+// x = 0 is four minutes ago, x = 1 is now.
+float hist(float x, int k) { return texture(uData, vec2(clamp(x, 0., 1.) * 255. / 256. + .5 / 256., (6.5 + float(k)) / 10.)).r; }
+float wav(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 255. / 256. + .5 / 256., 2.5 / 10.)).r; }
 uniform vec3 uPalA, uPalB, uPalC;   // the look's palette: low, middle, high pitch
 vec3 pal(float x) { x = clamp(x, 0., 1.);
   return x < .5 ? mix(uPalA, uPalB, x * 2.) : mix(uPalB, uPalC, x * 2. - 1.); }
@@ -899,6 +903,146 @@ void main() {
   col += pal(bx) * smoothstep(.004, 0., abs(q.y - roof)) * step(.06, f) * step(f, .94) * v;   // rooftop line
   o = vec4(max(col, prev(vUv) * .3), 1.);
 }` },
+    // ---------- Sounds around you (cat 'room'): for talk, parties, nature through the mic (Ari 7294/7296). ----------
+    // Live ones follow the moment; slow ones draw the last few minutes from hist().
+    { id: 'chatter', cat: 'room', name: 'Chatter', pal: 'candy', tags: ['🗣 every sound blows a bubble: high voices high, low voices low', '📏 louder → bigger bubbles', '🌫 hiss and clatter → fizz'], frag: `
+void main() {
+  vec2 p = centred(), F = fitScale() * .5; vec3 col = vec3(.02, .015, .04) + pal(.5) * .05 * uVoice;
+  for (int i = 0; i < 32; i++) {
+    vec3 n = note(i); if (n.z < .01 || n.y > 6.) continue;
+    float sx = fract(n.x * 7.31 + n.z * 3.17) - .5;
+    vec2 c = vec2(sx * 1.8 * F.x + .03 * n.y * (fract(n.x * 13.7) - .5), (n.x - .5) * 1.6 * F.y + .05 * n.y);   // drifts up slowly
+    float R = (.025 + .06 * n.z) * (1. + .5 * smoothstep(0., 1.5, n.y)), d = length(p - c), fade = smoothstep(6., 3., n.y);
+    float ring = smoothstep(.006, 0., abs(d - R)) * .9 + smoothstep(R, 0., d) * .12;
+    vec2 hl = c + vec2(-.35, .35) * R;   // a little highlight, like a soap bubble
+    col += pal(n.x) * (ring + smoothstep(R * .25, 0., length(p - hl)) * .7) * fade * (.6 + .6 * n.z);
+  }
+  vec2 g = floor(vUv * uRes / 3.);
+  col += vec3(.5) * step(1. - .025 * uNoise * uLoud, hash(g + floor(uTravel * 60.)));
+  o = vec4(col, 1.);
+}` },
+    { id: 'chorus', cat: 'room', name: 'Dawn Chorus', pal: 'sunset', tags: ['🐦 chirps and high notes fly off as birds, high ones high', '🌫 wind, rain and hiss → mist over the hills', '🌅 a louder world → a brighter dawn'], frag: `
+float hills(float x) { return .16 + .05 * sin(x * 5.1 + 1.) + .03 * sin(x * 13.3); }
+void main() {
+  vec2 q = vUv, F = fitScale(); vec2 p = vec2(q.x * F.x, q.y);
+  float dawn = .25 + .5 * hist(1., 0) + .25 * hist(.9, 0);
+  vec3 col = mix(vec3(.05, .04, .12), mix(pal(1.), pal(0.), smoothstep(.15, .9, q.y)) * .45, smoothstep(.9, .1, q.y) * dawn);
+  col += pal(1.) * exp(-length(vec2((q.x - .5) * F.x, q.y - .12)) * 4.) * .5 * dawn;   // the sun just under the hills
+  for (int i = 0; i < 32; i++) {
+    vec3 n = note(i); if (n.z < .01 || n.y > 4. || n.x < .35) continue;   // only the higher sounds become birds
+    float x0 = fract(n.x * 5.91 + n.z * 2.3), dir = fract(n.x * 17.3) < .5 ? -1. : 1.;
+    vec2 c = vec2((x0 + dir * .12 * n.y) * F.x, .3 + .55 * (n.x - .35) / .65 + .05 * n.y * (fract(n.z * 9.1) - .3));
+    vec2 d = (p - c) / (.018 + .02 * n.z); d.x *= dir;
+    float flap = .5 + .5 * cos(n.y * 16.), wing = abs(d.x) < 1. ? abs(d.y - abs(d.x) * (.9 * flap - .2)) : 9.;
+    col = mix(col, vec3(.02, .01, .04), smoothstep(.22, .08, wing) * smoothstep(4., 2.5, n.y));
+  }
+  float hy = hills(p.x), mist = uNoise * (.35 + uLoud);
+  col += vec3(.6, .55, .7) * mist * .5 * exp(-abs(q.y - hy - .03) * 18.) * (.7 + .3 * sin(p.x * 9. + uTravel * 3.));
+  col = mix(col, vec3(.03, .02, .06), step(q.y, hy));
+  o = vec4(col, 1.);
+}` },
+    { id: 'fireflies', cat: 'room', name: 'Fireflies', pal: 'forest', tags: ['✨ every sound lights a firefly: high sounds high, low sounds low', '📏 louder → brighter', '🌾 the grass sways with how loud it is'], frag: `
+void main() {
+  vec2 p = centred(), F = fitScale() * .5; vec3 col = vec3(.01, .02, .03);
+  for (int i = 0; i < 32; i++) {
+    vec3 n = note(i); if (n.z < .01 || n.y > 8.) continue;
+    float s = n.x * 11.3 + n.z * 4.1;
+    vec2 c = vec2((fract(s) - .5) * 1.8 * F.x, (n.x - .5) * 1.5 * F.y) + .04 * vec2(sin(n.y * 1.3 + s * 6.), cos(n.y * 1.1 + s * 4.)) * min(n.y, 3.);
+    float glow = exp(-n.y * .3) * (.7 + n.z) * (.75 + .25 * cos(n.y * 7. + s * 9.)), d = length(p - c);
+    col += pal(.75 + .25 * n.x) * (smoothstep(.011, 0., d) * 2.2 + exp(-d * 28.) * .9) * glow;
+  }
+  vec2 q = vUv; float sway = (.02 + .05 * uLoud) * sin(q.x * 3. + uTravel * 2.);
+  float blade = abs(fract((q.x + sway * q.y * 4.) * 90.) - .5), h = .06 + .06 * hash(vec2(floor((q.x + sway * q.y * 4.) * 90.), 2.));
+  col = mix(col, vec3(.01, .03, .015), step(q.y, h * (1. - blade * 1.5)));
+  o = vec4(col, 1.);
+}` },
+    { id: 'voicetrail', cat: 'room', name: 'Voice Trails', pal: 'glow', tags: ['〰 the main pitch draws a ribbon: high voices high, low voices low', '🗣 talk → a thick, glowing ribbon', '🌫 hiss → a hazy band'], frag: `
+void main() {
+  vec2 q = grav(), G = gravRes(); float px = 1. / G.x;
+  vec3 pv = kept(gravToUv(q + vec2(px * 1.5, 0.))) * .997;
+  vec3 col = vec3(0);
+  if (q.x > 1. - 2.5 * px) {
+    // The loudest pitch right now (a voice's own note), not an average, so the ribbon follows who's talking.
+    float best = 0., at = .3;
+    for (int b = 6; b < 48; b++) { float f = float(b) / 63., v = spec(f); if (v > best) { best = v; at = f; } }
+    float y = .08 + .84 * at, w = .003 + .012 * uLoud * (.4 + uVoice);
+    col = pal(at) * (smoothstep(w, w * .3, abs(q.y - y)) + .3 * exp(-abs(q.y - y) / w * .4)) * (.4 + 1.2 * uLoud) * (.4 + uVoice) * step(.05, best);
+    col += pal(.5) * .18 * uNoise * uLoud * exp(-abs(q.y - y) * 5.);
+  }
+  o = vec4(max(col, pv), 1.);
+}` },
+    { id: 'tide', cat: 'room', name: 'Party Tide', pal: 'sunset', tags: ['🌊 the last two minutes of loudness as a tide, now on the right', '🗣 talk → warm colours, 🌫 hiss → cool', '💥 laughter and sudden noise → sparkles at the shore'], frag: `
+void main() {
+  vec2 q = vUv; vec3 col = vec3(.02, .01, .04);
+  for (int k = 0; k < 3; k++) {
+    float fk = float(k), x = q.x * (1. - .12 * fk) + .12 * fk;   // back layers are older and softer
+    float xs = .5 + .5 * x, d = 1. / 255.;   // the last two minutes, smoothed over a few seconds
+    float L = (hist(xs - d, 0) + hist(xs, 0) * 2. + hist(xs + d, 0)) / 4., v = hist(xs, 1), nz = hist(xs, 2), h = .05 + .75 * L * (1. - .15 * fk);
+    x = xs;
+    h += .008 * sin(q.x * 70. + fk * 2. + uTravel * 4.) * (1. - fk * .3);
+    vec3 c = mix(pal(.15 + .7 * hist(x, 3)), mix(pal(.9), vec3(.6, .75, 1.), nz), .5 * nz) * (1. + .6 * v);
+    float inside = step(q.y, h), edge = smoothstep(.006, 0., abs(q.y - h));
+    col = mix(col, c * (.25 + .35 * q.y / max(h, .01)) * (1. - .25 * fk), inside) + c * edge * .8;
+  }
+  float sh = smoothstep(.92, 1., q.x) * uHit * uLoud;
+  vec2 sg = q * uRes / 9., sid = floor(sg);
+  col += vec3(1., .9, .8) * step(1. - .3 * sh, hash(sid + floor(uTravel * 40.))) * smoothstep(.35, .1, length(fract(sg) - .5)) * smoothstep(.9, .6, q.y);
+  o = vec4(col, 1.);
+}` },
+    { id: 'meadow', cat: 'room', name: 'Conversation Garden', pal: 'candy', tags: ['🌷 the last two minutes: every few seconds of talk grows a flower, newest on the right', '📏 louder → taller', '🎨 colour = how high the voices were'], frag: `
+void main() {
+  vec2 q = vUv, F = fitScale(); vec3 col = mix(vec3(.02, .03, .05), vec3(.05, .03, .08), q.y);
+  for (int k = 0; k < 3; k++) {   // each pixel can touch its own stem and its two neighbours
+    float N = 40., i = floor(q.x * N) + float(k) - 1., x = (i + .5) / N, slot = .5 + .5 * i / (N - 1.);
+    if (i < 0. || i >= N) continue;
+    float t = hist(slot, 1) * (.4 + hist(slot, 0)), h = .05 + .7 * t, hue = clamp((hist(slot, 3) - .15) * 2.2, 0., 1.);
+    float sway = (.004 + .02 * uLoud) * sin(i * 1.7 + uTravel * 2.) * (q.y / max(h, .05));
+    float sx = x + sway * q.y * 3., d = abs(q.x - sx) * F.x;
+    col = mix(col, vec3(.08, .3, .12), smoothstep(.003, .001, d) * step(q.y, h) * step(.02, t));
+    vec2 fc = vec2(x + sway * h * 3., h), dd = (q - fc) * F; float r = length(dd), a = atan(dd.y, dd.x);
+    float petals = (.018 + .04 * t) * (.75 + .25 * cos(a * 5. + i));
+    col = mix(col, pal(hue) * (.8 + .5 * hist(slot, 0)), smoothstep(petals, petals * .7, r) * step(.02, t));
+    col = mix(col, vec3(1., .9, .5), smoothstep(.006, .003, r) * step(.02, t));
+  }
+  o = vec4(col, 1.);
+}` },
+    { id: 'treerings', cat: 'room', name: 'Evening Rings', pal: 'fire', tags: ['🪵 the last four minutes as tree rings: oldest in the middle, now on the outside', '📏 louder → a brighter ring', '🌫 hiss → a rougher ring, 🗣 talk → a warmer one'], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p), a = atan(p.y, p.x), R = .46;
+  float x = r / R; vec3 col = vec3(.02, .015, .01);
+  if (x < 1.) {
+    float nz = hist(x, 2), rough = nz * .012 * (hash(vec2(floor(a * 30.), floor(x * 256.))) - .5);
+    float xs = clamp((r + rough) / R, 0., 1.), L = hist(xs, 0), v = hist(xs, 1);
+    float grain = .6 + .4 * smoothstep(.0, .5, abs(fract(xs * 256. / 4.) - .5));
+    float lit = smoothstep(.25, .8, L);
+    col = mix(vec3(.1, .06, .035), pal(clamp((hist(xs, 3) - .15) * 2.2, 0., 1.)), .2 + .8 * lit) * (.12 + 1.3 * lit) * grain * (1. + .5 * v);
+  }
+  col += pal(uPitch) * smoothstep(.01, 0., abs(r - R - .006)) * (.3 + 1.5 * uLoud);   // now: the growing edge
+  o = vec4(col, 1.);
+}` },
+    { id: 'weather', cat: 'room', name: 'Room Weather', pal: 'ice', tags: ['☁️ the last two minutes blow past as weather: talk → clouds, hiss → rain', '🌙 a quiet room → a clear night with stars', '⚡ a sudden loud moment → lightning'], frag: `
+void main() {
+  vec2 q = vUv, F = fitScale(); float x = .5 + .5 * q.x;   // the screen shows the last two minutes, now on the right
+  float L = hist(x, 0), v = hist(x, 1), nz = hist(x, 2), busy = hist(.97, 0);
+  vec3 col = mix(vec3(.02, .03, .07), vec3(.12, .14, .2), busy) * (1. - .4 * q.y);
+  float st = step(.995, hash(floor(q * uRes / 2.))) * (1. - smoothstep(.15, .45, busy));
+  col += vec3(.9) * st * smoothstep(.4, .7, q.y);
+  col += vec3(1., .97, .85) * smoothstep(.05, .04, length((q - vec2(.8, .8)) * F)) * (1. - busy);   // the moon, hidden by a busy room
+  float cy = .78 - .15 * L, cloud = 0.;
+  for (int k = -2; k <= 2; k++) {   // a row of puffs, one per two seconds of the last two minutes
+    float j = floor(q.x * 60.) + float(k), xj = (j + .5) / 60., sl = .5 + .5 * xj, c = hist(sl, 1) * (.5 + hist(sl, 0));
+    vec2 ctr = vec2(xj, .78 - .15 * hist(sl, 0) + .03 * (hash(vec2(j, 4.)) - .5));
+    float r = (.015 + .07 * c) * (.8 + .4 * hash(vec2(j, 9.)));
+    cloud = max(cloud, smoothstep(r, r * .55, length((q - ctr) * vec2(F.x, 1.))) * smoothstep(.05, .2, c));
+  }
+  col = mix(col, mix(vec3(.75, .78, .85), vec3(.3, .32, .38), L), clamp(cloud * 1.4, 0., .95));
+  float rain = smoothstep(.45, .85, nz) * (.4 + L) * step(q.y, cy) * step(.6, hash(vec2(floor(q.x * uRes.x / 4.), 1.)));
+  col += vec3(.5, .6, .8) * rain * .5 * step(.7, fract(q.y * 25. + hash(vec2(floor(q.x * uRes.x / 4.), 3.)) + uTravel * 2.));
+  float bolt = uHit * uLoud; vec2 b = q - vec2(.85, 0.);
+  float zig = abs(b.x - .03 * sin(b.y * 30.) - .02 * sin(b.y * 71.));
+  col += vec3(.85, .9, 1.) * smoothstep(.006, 0., zig) * step(q.y, cy) * smoothstep(.4, .8, bolt) * 2. + vec3(.2, .22, .3) * smoothstep(.5, 1., bolt);
+  o = vec4(col, 1.);
+}` },
   ];
 
   const VERT = `#version 300 es
@@ -912,7 +1056,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
   let gl = null, cv = null, copyProg = null, buf = null, dataTex = null, artTex = null, progs = {};
   let tex = [], fbo = [], snapTex = null, snapFbo = null, front = 0, w = 0, h = 0;
   let current = null, switchT = -1e9, travel = 0, lastT = 0, frameNo = 0;
-  const data = new Float32Array(256 * 6);
+  const data = new Float32Array(256 * 10), hist = new Float32Array(256 * 4); let histSec = -1, histN = 0; const histAcc = [0, 0, 0, 0, 0];
   const FADE = 900;
 
   function shader(type, src) {
@@ -956,7 +1100,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     copyProg = program(COPY);
     dataTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, dataTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 256, 6, 0, gl.RED, gl.FLOAT, data);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 256, 10, 0, gl.RED, gl.FLOAT, data);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     resize();
@@ -1045,7 +1189,18 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     for (let i = 255; i >= 0; i--) smooth[i] = y += (smooth[i] - y) * 0.3;
     for (let i = 0; i < 128; i++) data[128 + i] = (smooth[2 * i] + smooth[2 * i + 1]) * 0.5;
     gl.bindTexture(gl.TEXTURE_2D, dataTex);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 6, gl.RED, gl.FLOAT, data);
+    // Rows 6-9: the history (see hist()). Each second's slot is that second's average; slot 255 fills in live.
+    const sec = Math.floor(t / 1000);
+    if (histSec < 0) histSec = sec;
+    if (sec !== histSec) {
+      const steps = Math.min(256, sec - histSec); histSec = sec;
+      for (let k = 0; k < 4; k++) { const row = hist.subarray(k * 256, k * 256 + 256); row.copyWithin(0, steps); row.fill(row[255 - steps] || 0, 256 - steps); }
+      histAcc.fill(0); histN = 0;
+    }
+    const L = S.loud || 0; histAcc[0] += L; histAcc[1] += S.voice || 0; histAcc[2] += S.noise || 0; histAcc[3] += S.pitch * L; histAcc[4] += L; histN++;
+    hist[255] = histAcc[0] / histN; hist[511] = histAcc[1] / histN; hist[767] = histAcc[2] / histN; hist[1023] = histAcc[4] > 1e-4 ? histAcc[3] / histAcc[4] : 0.3;
+    data.set(hist, 256 * 6);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 10, gl.RED, gl.FLOAT, data);
     const { p, u } = prog(current), back = 1 - front;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[back]); gl.viewport(0, 0, w, h);
     gl.useProgram(p);
@@ -1059,7 +1214,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     set('uTime', t / 1000); set('uBass', S.bass); set('uMid', S.mid); set('uTreb', S.treb); set('uLevel', S.level);
     const punch = optVal(current, 'punch');
     set('uDir', optVal(current, 'dir')); set('uTrail', optVal(current, 'trail')); set('uOpt0', optVal(current, 'opt0')); set('uOpt1', optVal(current, 'opt1'));
-    set('uBeat', S.beat * punch); set('uBassHit', (S.bassHit || 0) * punch); set('uHit', (S.hit || 0) * punch); set('uPitch', S.pitch); set('uTravel', travel); set('uFrame', frameNo % 10000); set('uDance', (S.beatPos || 0) % 4096);
+    set('uBeat', S.beat * punch); set('uBassHit', (S.bassHit || 0) * punch); set('uHit', (S.hit || 0) * punch); set('uPitch', S.pitch); set('uTravel', travel); set('uFrame', frameNo % 10000); set('uDance', (S.beatPos || 0) % 4096); set('uLoud', S.loud || 0); set('uNoise', S.noise || 0); set('uVoice', S.voice || 0);
     quad();
     front = back;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
