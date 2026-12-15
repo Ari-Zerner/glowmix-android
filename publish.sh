@@ -29,11 +29,16 @@ fi
 # Web: exactly the page CI tested (that commit's web/), plus the signed APK under a stable name.
 git archive "$SHA" web | tar -x -C "$SITE" --strip-components=1
 cp "$F" "$SITE/lumisong.apk"
+# The Mac app: the newest green mac build (mac/, its own workflow), plus a one-line installer that skips the download warning.
+MR=$(gh run list -R $REPO -w mac -L 1 --status success --json databaseId -q '.[0].databaseId')
+if [ -n "$MR" ]; then gh run download "$MR" -R $REPO -n mac -D "$APKDIR/mac" && cp "$APKDIR/mac/Lumisong-mac.zip" "$SITE/Lumisong-mac.zip"; fi
 cat > "$SITE/vercel.json" <<'J'
 { "headers": [
   { "source": "/glowmix.apk", "headers": [{ "key": "Content-Type", "value": "application/vnd.android.package-archive" },
     { "key": "Content-Disposition", "value": "attachment; filename=Glowmix.apk" }, { "key": "Cache-Control", "value": "no-cache" }] },
   { "source": "/(index.html|app.js|style.css|sound.js|clear.js|explain.js|sw.js|manifest.json|make-a-look.txt)?", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+  { "source": "/Lumisong-mac.zip", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+  { "source": "/mac.sh", "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }, { "key": "Cache-Control", "value": "no-cache" }] },
   { "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "Referrer-Policy", "value": "no-referrer" }] }
 ] }
 J

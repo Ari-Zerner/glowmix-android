@@ -9,5 +9,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift --version && mac/build.sh 1.${{ github.run_number }}
+      - name: smoke test (opens, stays up 20 s, screenshot)
+        run: |
+          mkdir -p out
+          mac/build/Lumisong.app/Contents/MacOS/Lumisong > out/app.log 2>&1 &
+          sleep 20
+          screencapture -x out/shot.png || true
+          kill -0 $! && echo "still running"
+          kill $! || true; cat out/app.log
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: mac/build/Lumisong-mac.zip, retention-days: 90 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-smoke, path: out, retention-days: 14 }

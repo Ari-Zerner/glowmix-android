@@ -159,6 +159,7 @@ def browser_mode(b, url):
     check('browser: X hides and moves on', hid in p.evaluate("JSON.parse(localStorage.getItem('glowmix.hidden'))") and p.evaluate('window.__glowmix.preset') != hid)
     p.keyboard.press('s'); check('browser: S opens settings', p.is_visible('#sheet'))
     check('browser: counts shown', p.inner_text('#fav-count') == '1' and p.inner_text('#hidden-count') == '1')
+    check('browser: Stereo Scope sits out on the mono demo beat', 'clear:stereo' not in p.evaluate('window.__glowmix.order()'))
     check('browser: settings use words', 'Classic' in p.inner_text('#s-rotation') and 'Only when I swipe' in p.inner_text('#s-interval') and 'Each new song' in p.inner_text('#s-interval'))
     p.click('#s-rotation .rot-more[data-cat=plain]'); p.wait_for_timeout(200)
     check('browser: a category opens into its looks', p.locator('#s-rotation .rot-item').count() > 5)
@@ -288,10 +289,31 @@ def phone_browser(b, url):
     check('phone browser: no page errors', not errs, '; '.join(errs))
     ctx.close()
 
+def mac_app(b, url):
+    # The Mac app: the page sees window.GlowMac and listens straight away, no start screen; a Mac browser is offered the app.
+    ctx = b.new_context(viewport={'width': 1100, 'height': 700},
+                        user_agent='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)')
+    ctx.add_init_script("window.GlowMac = { wave: '%s', version: '1.0' };" % SINE)
+    p = ctx.new_page(); errs = []
+    p.on('pageerror', lambda e: errs.append(str(e)))
+    p.goto(url, wait_until='domcontentloaded', timeout=60000); wait_frames(p, 40)
+    check('mac app: starts listening without the start screen', not p.is_visible('#start'))
+    check('mac app: hears the Mac', p.evaluate('window.__glowmix.energy') > 0.05, str(p.evaluate('window.__glowmix.energy')))
+    p.keyboard.press('s')
+    check('mac app: says where the sound comes from', 'Mac' in p.inner_text('#src-name'))
+    check('mac app: no page errors', not errs, '; '.join(errs))
+    ctx.close()
+    ctx = b.new_context(viewport={'width': 1100, 'height': 700},
+                        user_agent='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36')
+    p = ctx.new_page(); p.goto(url, wait_until='domcontentloaded', timeout=60000); p.wait_for_timeout(800)
+    # The offer needs https, so on the local test server it stays hidden; check the plain-browser path still starts.
+    check('mac browser: start screen offers a source', p.is_visible('#src-tab'))
+    ctx.close()
+
 def main():
     srv, url = serve()
     with sync_playwright() as pw:
-        for t in (browser_mode, phone_browser, android_mode):
+        for t in (browser_mode, phone_browser, android_mode, mac_app):
             # A fresh browser per mode: a failed mode's WebGL loop must not slow the next one down.
             b = pw.chromium.launch(args=ARGS)
             try: t(b, url)

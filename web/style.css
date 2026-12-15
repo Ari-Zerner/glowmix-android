@@ -237,3 +237,4 @@ a.btnlike { display: inline-block; text-decoration: none; color: inherit; paddin
 @media (prefers-color-scheme: light) { #fb-text, #fb-contact { background: rgba(0,0,0,.04); border-color: rgba(0,0,0,.18); } }
 .fb .label { font-weight: 400; }
 #fb-send { background: linear-gradient(90deg, #d63ea0, #6a5cf0); color: #fff; }
+code.sel { user-select: all; -webkit-user-select: all; word-break: break-all; font-size: .9em; }

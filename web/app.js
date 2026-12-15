@@ -5,6 +5,8 @@
 
 const $ = (id) => document.getElementById(id);
 const ANDROID = typeof window.GlowAudio !== 'undefined';
+// The Mac app (mac/) wraps this page and hands it whatever the Mac plays, as GlowMac.wave (base64 8-bit, like Android's).
+const MACAPP = !ANDROID && typeof window.GlowMac !== 'undefined';
 const MAC = /Macintosh|Mac OS X/.test(navigator.userAgent) && !('ontouchend' in document);
 const FFT = 1024;
 const BLEND = 1;              // fade into the next look (CL.show does the fade)
@@ -57,7 +59,11 @@ function packIds(pack) {
 const reachable = () => clearIds.slice();
 function catOf(id) { const l = CL.look(id.slice(6)); return (l && l.cat) || ['plain', 'fancy', 'mine'][group(id)]; }
 const inCats = (id) => !catsOff.has(catOf(id)) || pinned.has(id);
-const inRotation = (id) => !hidden.has(id) && inCats(id) && (!lovedOnly || favs.has(id));
+// Stereo-only looks (Stereo Scope) sit out while the sound is mono: the mic, the demo beat, the phone and Mac apps, mono tracks.
+let isStereo = false, stereoWidth = 0;
+const needsStereo = (id) => { const l = CL.LOOKS.find((x) => 'clear:' + x.id === id); return !!(l && l.stereo); };
+const playable = (id) => isStereo || !needsStereo(id);
+const inRotation = (id) => playable(id) && !hidden.has(id) && inCats(id) && (!lovedOnly || favs.has(id));
 function saveRotation() { store.set('catsOff', [...catsOff]); store.set('pinned', [...pinned]); store.set('lovedOnly', lovedOnly); store.set('hidden', [...hidden]); }
 let rotOpen = new Set();
 function renderRotation() {
@@ -191,6 +197,9 @@ let quietSince = performance.now(), quietHintShown = false, demo = false;
 function readAndroid(out) {
   let b64 = '';
   try { b64 = window.GlowAudio.waveform(); } catch (e) { b64 = ''; }
+  readNative(b64, out);
+}
+function readNative(b64, out) {
   if (!b64) { out.fill(128); return; }
   const s = atob(b64), n = s.length;
   for (let i = 0; i < FFT; i++) out[i] = s.charCodeAt(Math.floor(i * n / FFT));
@@ -226,12 +235,12 @@ function delayed(t) {
   return best ? best.w : ring[(ringPos + 1) % ring.length].w;
 }
 
-let srcNode = null, analyser = null, anL = null, anR = null, mediaStream = null, sourceName = '';
+let macOn = false, srcNode = null, analyser = null, anL = null, anR = null, mediaStream = null, sourceName = '';
 const rawL = new Uint8Array(FFT), rawR = new Uint8Array(FFT);
 let stereoPeak = 0.1;
 function connectStream(stream, name) {
   disconnectStream();
-  mediaStream = stream; sourceName = name; demo = false;
+  mediaStream = stream; sourceName = name; demo = false; macOn = false;
   srcNode = audioCtx.createMediaStreamSource(stream);
   analyser = audioCtx.createAnalyser(); analyser.fftSize = FFT;
   srcNode.connect(analyser);
@@ -259,6 +268,7 @@ async function useTab() {
   if (!s.getAudioTracks().length) throw new Error('noaudio');
   connectStream(s, 'shared audio');
 }
+function useMac() { disconnectStream(); demo = false; macOn = true; sourceName = 'everything this Mac plays'; $('src-name').textContent = sourceName; }
 async function useMic() {
   const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   connectStream(s, 'the microphone');
@@ -275,6 +285,7 @@ function frame(t) {
   if (analyser) analyser.getByteTimeDomainData(raw);
   else if (demo) demoWave(t, raw);
   else if (ANDROID) readAndroid(raw);
+  else if (macOn) readNative(window.GlowMac.wave, raw);
   else raw.fill(128);
   const w = delayed(t);
   S.gain = settings.gain;
@@ -283,11 +294,12 @@ function frame(t) {
     anL.getByteTimeDomainData(rawL); anR.getByteTimeDomainData(rawR);
     S.waveL = S.waveL || new Float32Array(256); S.waveR = S.waveR || new Float32Array(256);
     for (let i = 0; i < 256; i++) { S.waveL[i] = (rawL[i * 4] - 128) / 128; S.waveR[i] = (rawR[i * 4] - 128) / 128; }
-  } else if (demo) {
-    // The demo beat is mono; give it a little width so the Stereo Scope has something to show.
-    S.waveL = S.waveL || new Float32Array(256); S.waveR = S.waveR || new Float32Array(256);
-    for (let i = 0; i < 256; i++) { const m = S.wave[i], sd = S.wave[(i + 37) % 256] * 0.35; S.waveL[i] = m + sd; S.waveR[i] = m - sd; }
-  }
+    // How different left and right are, smoothed over a few seconds; a little hysteresis so it doesn't flicker.
+    let d = 0, m = 0; for (let i = 0; i < 256; i++) { const l = S.waveL[i], r = S.waveR[i]; d += (l - r) * (l - r); m += (l + r) * (l + r); }
+    if (m > 0.05) stereoWidth += (d / m - stereoWidth) * 0.02;
+  } else stereoWidth *= 0.9;
+  const st = isStereo ? stereoWidth > 0.002 : stereoWidth > 0.006;
+  if (st !== isStereo) { isStereo = st; if (!isStereo && needsStereo(current)) next(); }
   if (S.waveL) {
     // Scale the stereo pair so the Stereo Scope fills its space whatever the volume.
     let pk = 0.02; for (let i = 0; i < 256; i++) pk = Math.max(pk, Math.abs(S.waveL[i]), Math.abs(S.waveR[i]));
@@ -403,11 +415,12 @@ function renderPicker() {
     mb.onclick = () => openEditor(null); make.appendChild(mb); frag.appendChild(make);
   }
   for (const id of ids) {
-    const card = el('div', null, 'pk' + (id === current ? ' on' : '') + (hidden.has(id) ? ' gone' : ''));
+    const card = el('div', null, 'pk' + (id === current ? ' on' : '') + (hidden.has(id) || !playable(id) ? ' gone' : ''));
     const pickBtn = el('button', null, 'pk-pick'); pickBtn.type = 'button';
     const th = el('span', null, 'th'); th.setAttribute('style', thumbStyle(id));
     if (favs.has(id)) th.appendChild(el('i', '♥', 'heart'));
-    pickBtn.append(th, el('b', lookName(id)), el('small', reactTags(id)[0] || ''));
+    pickBtn.append(th, el('b', lookName(id)), el('small', playable(id) ? reactTags(id)[0] || '' : 'Needs stereo sound'));
+    if (!playable(id)) pickBtn.disabled = true;
     pickBtn.onclick = () => { if (hidden.has(id)) { hidden.delete(id); store.set('hidden', [...hidden]); } show(id); closeSheet(); };
     const info = el('button', 'ⓘ', 'pk-info'); info.type = 'button'; info.setAttribute('aria-label', 'How ' + lookName(id) + ' works');
     info.onclick = () => openInfo(id, 'picker');
@@ -793,7 +806,7 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); inst
 $('s-install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch {} installEvt = null; $('install-row').hidden = true; };
 $('s-resetlooks').onclick = resetAllLooks;
 $('s-unhide').onclick = () => { hidden.clear(); catsOff.clear(); pinned.clear(); lovedOnly = false; saveRotation(); counts(); toast('All looks are back'); };
-$('s-source').onclick = () => { closeSheet(); disconnectStream(); demo = false; openStart(); };
+$('s-source').onclick = () => { closeSheet(); disconnectStream(); demo = false; macOn = false; openStart(); };
 $('share-link').onclick = async (e) => {
   e.preventDefault();
   const url = window.GLOWMIX_SHARE_URL || location.href.split('#')[0];
@@ -824,9 +837,13 @@ function openStart() {
   $('start').hidden = false; $('start-err').hidden = true;
   const MACHINT = MAC ? 'Pick the tab playing music (e.g. open.spotify.com), then Share.' : 'Pick your screen, then Share. Sound comes along.';
   $('tab-hint').textContent = /Firefox|Safari/.test(navigator.userAgent) && !/Chrome|Edg/.test(navigator.userAgent) ? 'This browser can\'t share sound. Chrome or Edge can, or use the microphone.' : MACHINT;
-  const canTab = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad/i.test(navigator.userAgent);
-  $('src-tab').hidden = !canTab; $('tab-hint').hidden = !canTab;
+  const canTab = MACAPP || (!!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad/i.test(navigator.userAgent));
+  $('src-tab').hidden = !canTab; $('tab-hint').hidden = !canTab || MACAPP;
+  if (MACAPP) $('src-tab').textContent = '🎵 Listen to this Mac';
   $('get-apk').hidden = !APK_OFFER; $('apk-hint').hidden = !APK_OFFER;
+  const MAC_OFFER = MAC && !MACAPP && location.protocol === 'https:';
+  $('get-mac').hidden = !MAC_OFFER; $('mac-hint').hidden = !MAC_OFFER;
+  if (MAC_OFFER) { const card = $('get-mac').parentElement; card.insertBefore($('mac-hint'), $('src-tab')); card.insertBefore($('get-mac'), $('mac-hint')); }
   // On an Android phone the app is the best way in, so it goes first (Ari, #visualizer 6986: it wasn't obvious).
   if (APK_OFFER) { const card = $('get-apk').parentElement; card.insertBefore($('apk-hint'), $('src-tab')); card.insertBefore($('get-apk'), $('apk-hint')); }
 }
@@ -846,9 +863,9 @@ async function pick(fn) {
       : "That didn't work here. Try another option.";
   }
 }
-$('src-tab').onclick = () => pick(useTab);
+$('src-tab').onclick = () => pick(MACAPP ? useMac : useTab);
 $('src-mic').onclick = () => pick(useMic);
-$('src-demo').onclick = () => { disconnectStream(); demo = true; sourceName = 'a demo beat'; $('src-name').textContent = sourceName; begin(); };
+$('src-demo').onclick = () => { disconnectStream(); macOn = false; demo = true; sourceName = 'a demo beat'; $('src-name').textContent = sourceName; begin(); };
 
 // ---------- Feedback ----------
 // Sent to Keel's shared app-feedback service (text/plain JSON, so no CORS preflight). 'website' is its honeypot.
@@ -886,7 +903,7 @@ function init() {
   const last = store.get('last', null);
   // First ever open: the most obviously musical look. After that, where you left off.
   const first = last && exists(last) && !hidden.has(last) && pool().includes(last) ? last
-    : pool()[0];
+    : exists('clear:bars') && !hidden.has('clear:bars') ? 'clear:bars' : pool()[0];   // a simple, clear first look (Ari 7288)
   show(first, 0);
   updateCycle(); counts(); renderChips();
   $('src-row').hidden = ANDROID; $('android-src').hidden = !ANDROID;
@@ -899,7 +916,8 @@ function init() {
     begin(); if (settings.asource === 'mic') applyAndroidSource();
     try { const j = window.GlowAudio.nowPlaying && window.GlowAudio.nowPlaying(); if (j) window.glowNowPlaying(JSON.parse(j)); } catch {}
     refreshAllow(); pollRoute(); setInterval(pollRoute, 5000);
-  } else if (demo) { sourceName = 'a demo beat'; $('src-name').textContent = sourceName; begin(); }
+  } else if (MACAPP) { useMac(); begin(); }
+  else if (demo) { sourceName = 'a demo beat'; $('src-name').textContent = sourceName; begin(); }
   else openStart();
 }
 init();
