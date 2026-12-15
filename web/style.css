@@ -221,3 +221,12 @@ a.btnlike { display: inline-block; text-decoration: none; color: inherit; paddin
 .sheet.colours .label { margin: 10px 0 6px; font-size: 13px; opacity: .7; }
 .sheet.colours #col-scope { margin-bottom: 12px; }
 .sheet.colours #col-reset { margin-top: 12px; }
+
+.rot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.rot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin: 6px 0 4px; }
+.rot-item { display: flex; flex-direction: column; gap: 3px; padding: 0 0 5px; border: 2px solid transparent; border-radius: 10px; background: rgba(255,255,255,.04);
+  color: inherit; font: inherit; font-size: 12px; line-height: 1.2; text-align: left; overflow: hidden; opacity: .45; }
+.rot-item.on { opacity: 1; border-color: rgba(255,60,172,.6); }
+.rot-item .th { display: block; width: 100%; aspect-ratio: 1; background-color: #111; background-repeat: no-repeat; }
+.rot-item > span:last-child { padding: 0 6px; overflow-wrap: anywhere; }
+#s-rotation { width: 100%; }

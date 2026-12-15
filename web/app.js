@@ -16,7 +16,6 @@ const store = {
 };
 const settings = {
   interval: store.get('interval', 20),
-  pack: ['fav', 'plain', 'fancy'].includes(store.get('pack2', 'clear')) ? store.get('pack2', 'clear') : 'clear',   // 'clear' = all of Lumisong's own looks
   quality: store.get('quality', 'auto'),
   palette: store.get('palette', 'look'),
   gain: store.get('gain', 1),
@@ -25,9 +24,17 @@ const settings = {
   captions: store.get('captions', true),
   asource: store.get('asource', 'phone'),
 };
-const STORE_KEY = { pack: 'pack2' };
+const STORE_KEY = {};
 let favs = new Set(store.get('favs', []));
-let hidden = new Set(store.get('hidden', []));
+let hidden = new Set(store.get('hidden', []));   // looks taken out of rotation one by one ("never again", or unticked in the list)
+// Which looks swipes and automatic changes go through: whole categories in or out, single looks in or out on top
+// (a look ticked in a category that's out is "pinned"), and optionally only loved ones. Categories come from the
+// look itself (l.cat) when it says, so new sources (a marketplace) just add categories.
+const CATS = [['plain', 'Classic'], ['fancy', 'Scenes'], ['mine', 'Yours']];
+const oldPack = store.get('pack2', null);   // the old single choice, carried over once
+let catsOff = new Set(store.get('catsOff', oldPack === 'plain' ? ['fancy', 'mine'] : oldPack === 'fancy' ? ['plain', 'mine'] : []));
+let pinned = new Set(store.get('pinned', []));
+let lovedOnly = store.get('lovedOnly', oldPack === 'fav');
 
 function log(...a) { console.log('[glowmix]', ...a); }
 
@@ -47,6 +54,44 @@ function packIds(pack) {
   return clearIds.slice();
 }
 const reachable = () => clearIds.slice();
+function catOf(id) { const l = CL.look(id.slice(6)); return (l && l.cat) || ['plain', 'fancy', 'mine'][group(id)]; }
+const inCats = (id) => !catsOff.has(catOf(id)) || pinned.has(id);
+const inRotation = (id) => !hidden.has(id) && inCats(id) && (!lovedOnly || favs.has(id));
+function saveRotation() { store.set('catsOff', [...catsOff]); store.set('pinned', [...pinned]); store.set('lovedOnly', lovedOnly); store.set('hidden', [...hidden]); }
+let rotOpen = new Set();
+function renderRotation() {
+  const box = $('s-rotation'); if (!box) return; box.innerHTML = '';
+  const loved = el('button', `♥ Only loved ones (${packIds('fav').length})`, 'chip' + (lovedOnly ? ' on' : ''));
+  loved.type = 'button'; loved.id = 'rot-loved'; loved.setAttribute('aria-pressed', lovedOnly);
+  loved.onclick = () => { lovedOnly = !lovedOnly; if (lovedOnly && !favs.size) toast('Nothing loved yet: tap ♡ Love it on looks you like'); saveRotation(); renderRotation(); };
+  const top = el('div', null, 'chips'); top.appendChild(loved); box.appendChild(top);
+  const cats = CATS.concat(clearIds.map(catOf).filter((c, i, a) => !CATS.some((k) => k[0] === c) && a.indexOf(c) === i).map((c) => [c, c]));
+  for (const [cat, name] of cats) {
+    const ids = ordered(clearIds.filter((id) => catOf(id) === cat)); if (!ids.length) continue;
+    const on = !catsOff.has(cat), inN = ids.filter((id) => !hidden.has(id) && inCats(id)).length;
+    const row = el('div', null, 'rot-row');
+    const t = el('button', (on ? '✓ ' : '') + name, 'chip' + (on ? ' on' : '')); t.type = 'button'; t.dataset.cat = cat; t.setAttribute('aria-pressed', on);
+    t.onclick = () => { if (on) catsOff.add(cat); else { catsOff.delete(cat); ids.forEach((id) => pinned.delete(id)); } saveRotation(); renderRotation(); };
+    const more = el('button', `${inN} of ${ids.length} ${rotOpen.has(cat) ? '▾' : '▸'}`, 'small rot-more'); more.type = 'button'; more.dataset.cat = cat;
+    more.onclick = () => { rotOpen.has(cat) ? rotOpen.delete(cat) : rotOpen.add(cat); renderRotation(); };
+    row.append(t, more); box.appendChild(row);
+    if (!rotOpen.has(cat)) continue;
+    const grid = el('div', null, 'rot-grid'); grid.dataset.cat = cat;
+    for (const id of ids) {
+      const inn = !hidden.has(id) && inCats(id);
+      const b = el('button', null, 'rot-item' + (inn ? ' on' : '')); b.type = 'button'; b.dataset.id = id; b.setAttribute('aria-pressed', inn);
+      const th = el('span', null, 'th'); th.setAttribute('style', thumbStyle(id));
+      b.append(th, el('span', lookName(id) + (favs.has(id) ? ' ♥' : '')));
+      b.onclick = () => {
+        if (inn) { hidden.add(id); pinned.delete(id); }
+        else { hidden.delete(id); if (catsOff.has(cat)) pinned.add(id); }
+        saveRotation(); counts();
+      };
+      grid.appendChild(b);
+    }
+    box.appendChild(grid);
+  }
+}
 // One order everywhere: the Looks menu, swiping, Next/Back and automatic changes (Ari, #visualizer 6984).
 // Classic (plain) looks first, then Scenes (fancy), then the ones you made.
 const group = (id) => CL.look(id.slice(6)) && CL.look(id.slice(6)).mine ? 2 : CL.fancy(id.slice(6)) ? 1 : 0;
@@ -54,7 +99,8 @@ function ordered(ids) {
   return ids.slice().sort((a, b) => (group(a) - group(b)) || clearIds.indexOf(a) - clearIds.indexOf(b));
 }
 function pool() {
-  let ids = ordered(packIds(settings.pack)).filter((n) => !hidden.has(n));
+  let ids = ordered(clearIds.filter(inRotation));
+  if (!ids.length) ids = ordered(clearIds.filter((n) => !hidden.has(n)));
   if (!ids.length) ids = clearIds.slice();
   return ids;
 }
@@ -281,7 +327,7 @@ function setBtn(id, icon, label) { const b = $(id); b.querySelector('i').textCon
 function updateFav() { const f = favs.has(current); setBtn('b-fav', f ? '♥' : '♡', f ? 'Loved' : 'Love it'); $('b-fav').classList.toggle('lit', f); }
 // While looks change by themselves the button offers to hold this one; while held it offers to start changing again.
 function updateCycle() { const on = settings.interval > 0; setBtn('b-cycle', on ? '⏸' : '▶', on ? 'Hold' : 'Resume'); $('b-cycle').classList.toggle('lit', !on); }
-function counts() { $('fav-count').textContent = favs.size; $('hidden-count').textContent = hidden.size; renderChips(); }
+function counts() { $('fav-count').textContent = favs.size; $('hidden-count').textContent = hidden.size; renderChips(); renderRotation(); }
 
 function toggleFav(id = current) {
   if (!id) return;
@@ -301,6 +347,7 @@ function toggleCycle() {
 }
 
 function openSheet(id) {
+  if (id === 'sheet') renderRotation();
   for (const s of ['sheet', 'picker', 'info', 'allow', 'editor', 'colours']) $(s).hidden = s !== id;
   $('sheet-bg').hidden = false; $('sheet-bg').classList.toggle('clear', id === 'colours'); clearTimeout(uiTimer);
   if (id === 'sheet') { counts(); refreshTitlesHint(); }
@@ -711,8 +758,6 @@ const label = (opts, v) => (opts.find((o) => o[0] === v) || [v, String(v)])[1];
 const CHIPS = {
   's-interval': { key: 'interval', opts: () => INTERVALS,
     after: () => { lastSwitch = performance.now(); if (settings.interval) lastInterval = settings.interval; updateCycle(); } },
-  's-pack': { key: 'pack', opts: () => [['clear', 'All looks'], ['plain', 'Classic only'], ['fancy', 'Scenes only'], ['fav', `Only ♥ loved ones (${packIds('fav').length})`]],
-    after: () => { if (settings.pack === 'fav' && !favs.size) toast('Nothing loved yet: tap ♡ Love it on looks you like'); next(); } },
   's-palette': { key: 'palette', opts: () => [['look', "Each look's own"], ...Object.entries(CL.PALETTES).map(([k, P]) => [k, P.name])],
     after: () => { CL.setPalette(settings.palette); describe(current, false); } },
   's-quality': { key: 'quality', opts: () => [['auto', 'Automatic'], ['low', 'Battery saver'], ['mid', 'Balanced'], ['high', 'Crisp']], after: size },
@@ -742,7 +787,7 @@ let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('install-row').hidden = false; });
 $('s-install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch {} installEvt = null; $('install-row').hidden = true; };
 $('s-resetlooks').onclick = resetAllLooks;
-$('s-unhide').onclick = () => { hidden.clear(); store.set('hidden', []); counts(); toast('All looks are back'); };
+$('s-unhide').onclick = () => { hidden.clear(); catsOff.clear(); pinned.clear(); lovedOnly = false; saveRotation(); counts(); toast('All looks are back'); };
 $('s-source').onclick = () => { closeSheet(); disconnectStream(); demo = false; openStart(); };
 $('share-link').onclick = async (e) => {
   e.preventDefault();
