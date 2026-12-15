@@ -842,6 +842,28 @@ $('src-tab').onclick = () => pick(useTab);
 $('src-mic').onclick = () => pick(useMic);
 $('src-demo').onclick = () => { disconnectStream(); demo = true; sourceName = 'a demo beat'; $('src-name').textContent = sourceName; begin(); };
 
+// ---------- Feedback ----------
+// Sent to Keel's shared app-feedback service (text/plain JSON, so no CORS preflight). 'website' is its honeypot.
+const FEEDBACK_URL = 'https://feedback.arizerner.com/lumisong';
+$('fb-row').hidden = !FEEDBACK_URL;
+$('fb-send').onclick = async () => {
+  const text = $('fb-text').value.trim(), st = $('fb-status');
+  if (!text) { st.textContent = 'Write something first.'; return; }
+  let version = '';
+  try { version = (ANDROID && window.GlowAudio.version) ? window.GlowAudio.version() : ''; } catch {}
+  const body = { text, contact: $('fb-contact').value.trim() || undefined, version: version || undefined, website: $('fb-website').value };
+  if ($('fb-ctx').checked) body.context = { look: current, android: ANDROID, interval: settings.interval, source: S.silent ? 'quiet' : 'sound',
+    screen: innerWidth + 'x' + innerHeight, ua: navigator.userAgent.slice(0, 300) };
+  $('fb-send').disabled = true; st.textContent = 'Sending…';
+  try {
+    const r = await fetch(FEEDBACK_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
+    let j = {}; try { j = await r.json(); } catch {}
+    if (!r.ok || !j.ok) { st.textContent = j.error || "Couldn't send. Try again in a bit."; }
+    else { $('fb-text').value = ''; st.textContent = 'Sent. Thank you!'; }
+  } catch { st.textContent = "Couldn't send. Check your connection and try again."; }
+  $('fb-send').disabled = false;
+};
+
 window.__glowmix = { get current() { return current; }, packLook, order: () => pool(), frames: 0, preset: null, energy: 0, beats: 0, track: '', next, prev, show, android: ANDROID, sound: S };
 
 function init() {

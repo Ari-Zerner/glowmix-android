@@ -174,6 +174,15 @@ def browser_mode(b, url):
     check('browser: one look ticked back in from a left-out category', pin in p.evaluate('window.__glowmix.order()'))
     p.click('#s-rotation .chip[data-cat=fancy]'); p.wait_for_timeout(200)
     p.click('#rot-loved'); p.wait_for_timeout(200)
+    sent = []
+    def fake_feedback(route):
+        sent.append(route.request.post_data); route.fulfill(status=200, content_type='application/json', body='{"ok":true}')
+    p.route('https://feedback.arizerner.com/**', fake_feedback)
+    p.fill('#fb-text', 'test note'); p.click('#fb-send'); p.wait_for_timeout(600)
+    import json as _j
+    fb = _j.loads(sent[0]) if sent else {}
+    check('browser: feedback sends text, look and an empty honeypot', fb.get('text') == 'test note' and fb.get('website') == '' and fb.get('context', {}).get('look'), str(fb)[:200])
+    check('browser: feedback says thanks', 'Thank' in p.inner_text('#fb-status'))
     p.keyboard.press('Escape'); check('browser: Esc closes settings', not p.is_visible('#sheet'))
     p.wait_for_timeout(1500)
     lit = canvas_lit(p); check('browser: canvas draws something', lit > 0.5, f'avg={lit:.1f}')

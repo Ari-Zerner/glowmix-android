@@ -230,3 +230,10 @@ a.btnlike { display: inline-block; text-decoration: none; color: inherit; paddin
 .rot-item .th { display: block; width: 100%; aspect-ratio: 1; background-color: #111; background-repeat: no-repeat; }
 .rot-item > span:last-child { padding: 0 6px; overflow-wrap: anywhere; }
 #s-rotation { width: 100%; }
+
+#fb-text, #fb-contact { width: 100%; box-sizing: border-box; background: rgba(255,255,255,.08); color: inherit; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; padding: 8px; font: inherit; margin: 6px 0; }
+.fb label.check { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+@media (prefers-color-scheme: light) { #fb-text, #fb-contact { background: rgba(0,0,0,.04); border-color: rgba(0,0,0,.18); } }
+.fb .label { font-weight: 400; }
+#fb-send { background: linear-gradient(90deg, #d63ea0, #6a5cf0); color: #fff; }
