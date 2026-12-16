@@ -166,10 +166,32 @@ function createViz() {
   ready = CL.init(canvas) !== false;
 }
 
+// ---------- usage log ----------
+// What people do and where they stop, never anything typed (Keel's shared usage-log.js; off switch in Settings).
+const UL = window.UsageLog || { init() {}, event() {}, screen() {}, setEnabled() {} };
+const lookTag = (id) => { if (!id) return ''; const L = CL.look(id.slice(6)); return L && L.mine ? 'yours' : id.slice(6); };
+const dwell = {}; let dwellFrom = 0, dwellLook = '', watchFrom = 0, watched = 0;
+function noteDwell(now) {
+  if (dwellLook && dwellFrom && !document.hidden) dwell[dwellLook] = (dwell[dwellLook] || 0) + (now - dwellFrom) / 1000;
+  dwellFrom = now;
+}
+function flushUsage() {   // on leaving: minutes watched and the looks that were up longest
+  noteDwell(performance.now());
+  if (watchFrom) { watched += (performance.now() - watchFrom) / 60000; watchFrom = 0; }
+  const top = Object.entries(dwell).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => [k, Math.round(v)]);
+  if (watched > 0.1 || top.length) UL.event('watched', { min: Math.round(watched * 10) / 10, looks: top });
+  for (const k in dwell) delete dwell[k]; watched = 0;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) flushUsage(); else { dwellFrom = performance.now(); if (started) watchFrom = performance.now(); }
+});
+function userStep(d, how) { step(d); UL.event(d > 0 ? 'next' : 'back', { how, to: lookTag(current) }); }
+
 function show(id, blend = BLEND, record = true) {
   if (!ready || !exists(id)) return;
   const t = performance.now();
   CL.show(id.slice(6), t, blend > 0);
+  noteDwell(t); dwellLook = lookTag(id);
   current = id; lastSwitch = t; beatsSince = 0;
   (window.__glowmix.log = window.__glowmix.log || []).push((record ? 'show ' : 'hist ') + id.slice(0, 20));
   if (record) { history = history.slice(0, histPos + 1); history.push(id); if (history.length > 200) history.shift(); histPos = history.length - 1; }
@@ -348,18 +370,18 @@ function counts() { $('fav-count').textContent = favs.size; $('hidden-count').te
 function toggleFav(id = current) {
   if (!id) return;
   if (favs.has(id)) { favs.delete(id); toast('No longer loved'); } else { favs.add(id); toast('♥ Loved. Find your loved looks under Looks'); }
-  store.set('favs', [...favs]); updateFav(); counts();
+  store.set('favs', [...favs]); updateFav(); counts(); UL.event('love', { look: lookTag(id), on: favs.has(id) });
 }
 function hideCurrent() {
   if (!current) return;
-  hidden.add(current); store.set('hidden', [...hidden]); counts();
+  hidden.add(current); store.set('hidden', [...hidden]); counts(); UL.event('hide', { look: lookTag(current) });
   toast("🚫 Gone. You won't see that look again"); next();
 }
 let lastInterval = settings.interval || 20;
 function toggleCycle() {
   if (settings.interval > 0) { lastInterval = settings.interval; settings.interval = 0; toast('⏸ Holding this look until you swipe'); }
   else { settings.interval = lastInterval || 20; lastSwitch = performance.now(); toast(`▶️ New look ${label(INTERVALS, settings.interval).toLowerCase()}`); }
-  store.set('interval', settings.interval); updateCycle(); renderChips();
+  store.set('interval', settings.interval); updateCycle(); renderChips(); UL.event(settings.interval > 0 ? 'resume' : 'hold');
 }
 
 function openSheet(id) {
@@ -367,10 +389,11 @@ function openSheet(id) {
   for (const s of ['sheet', 'picker', 'info', 'allow', 'editor', 'colours']) $(s).hidden = s !== id;
   $('sheet-bg').hidden = false; $('sheet-bg').classList.toggle('clear', id === 'colours'); clearTimeout(uiTimer);
   if (id === 'sheet') { counts(); refreshTitlesHint(); }
+  UL.screen(id === 'sheet' ? 'settings' : id);
 }
 function closeSheet() {
   if (!$('editor').hidden && current === 'clear:draft') { CL.removeLook('draft'); current = null; if (edPrevLook && exists(edPrevLook)) show(edPrevLook); else next(); }
-  for (const s of ['sheet', 'picker', 'info', 'allow', 'editor', 'colours']) $(s).hidden = true; $('sheet-bg').hidden = true; showUI(); }
+  for (const s of ['sheet', 'picker', 'info', 'allow', 'editor', 'colours']) $(s).hidden = true; $('sheet-bg').hidden = true; showUI(); UL.screen('look'); }
 // Android Back: returns true if the page used it (closed something).
 window.glowBack = function () {
   if (!$('info').hidden && infoFrom === 'picker') { openPicker(); return true; }
@@ -420,7 +443,7 @@ function renderPicker() {
     if (favs.has(id)) th.appendChild(el('i', '♥', 'heart'));
     pickBtn.append(th, el('b', lookName(id)), el('small', playable(id) ? reactTags(id)[0] || '' : 'Needs stereo sound'));
     if (!playable(id)) pickBtn.disabled = true;
-    pickBtn.onclick = () => { if (hidden.has(id)) { hidden.delete(id); store.set('hidden', [...hidden]); } show(id); closeSheet(); };
+    pickBtn.onclick = () => { if (hidden.has(id)) { hidden.delete(id); store.set('hidden', [...hidden]); } show(id); closeSheet(); UL.event('pick', { look: lookTag(id), tab: pickTab }); };
     const info = el('button', 'ⓘ', 'pk-info'); info.type = 'button'; info.setAttribute('aria-label', 'How ' + lookName(id) + ' works');
     info.onclick = () => openInfo(id, 'picker');
     card.append(pickBtn, info); frag.appendChild(card);
@@ -718,7 +741,7 @@ for (const c of [canvas]) {
   c.addEventListener('pointerup', (e) => {
     if (!down) return;
     const dx = e.clientX - down.x, dy = e.clientY - down.y; down = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { dx < 0 ? next() : prev(); showUI(); return; }
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { userStep(dx < 0 ? 1 : -1, 'swipe'); showUI(); return; }
     if (Math.abs(dx) < 12 && Math.abs(dy) < 12) { if ($('ui').hidden) showUI(); else hideUI(); }
   });
 }
@@ -734,10 +757,10 @@ document.addEventListener('pointermove', (e) => {
 $('ui').addEventListener('pointerdown', (e) => { if (e.target.closest('button, a, input, .np')) showUI(); });
 $('ui').addEventListener('click', (e) => { if (!e.target.closest('button, a, input, .np')) hideUI(); });
 
-$('b-next').onclick = () => { next(); showUI(); };
-$('e-next').onclick = () => { next(); showUI(); };
-$('e-prev').onclick = () => { prev(); showUI(); };
-$('b-prev').onclick = () => { prev(); showUI(); };
+$('b-next').onclick = () => { userStep(1, 'button'); showUI(); };
+$('e-next').onclick = () => { userStep(1, 'edge'); showUI(); };
+$('e-prev').onclick = () => { userStep(-1, 'edge'); showUI(); };
+$('b-prev').onclick = () => { userStep(-1, 'button'); showUI(); };
 $('b-fav').onclick = () => { toggleFav(); showUI(); };
 $('b-hide').onclick = () => { hideCurrent(); };
 $('b-cycle').onclick = () => { toggleCycle(); showUI(); };
@@ -754,8 +777,8 @@ document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || !started) return;
   const k = e.key;
   if (k === 'Escape') { if (anySheet()) closeSheet(); return; }
-  if (k === 'ArrowRight' || k === ' ') { next(); e.preventDefault(); }
-  else if (k === 'ArrowLeft') prev();
+  if (k === 'ArrowRight' || k === ' ') { userStep(1, 'key'); e.preventDefault(); }
+  else if (k === 'ArrowLeft') userStep(-1, 'key');
   else if (k === 'f' || k === 'F') toggleFav();
   else if (k === 'x' || k === 'X') hideCurrent();
   else if (k === 'c' || k === 'C') toggleCycle();
@@ -788,7 +811,7 @@ function renderChips() {
       const b = el('button', text, 'chip' + (settings[c.key] === v ? ' on' : ''));
       b.type = 'button'; b.dataset.value = v; b.setAttribute('aria-pressed', settings[c.key] === v);
       if (id === 's-palette' && CL.PALETTES[v]) { b.classList.add('swatch'); b.style.setProperty('--sw', `linear-gradient(90deg,${CL.PALETTES[v].c.join(',')})`); }
-      b.onclick = () => { if (settings[c.key] === v) return; settings[c.key] = v; store.set(STORE_KEY[c.key] || c.key, v); renderChips(); c.after && c.after(); };
+      b.onclick = () => { if (settings[c.key] === v) return; settings[c.key] = v; store.set(STORE_KEY[c.key] || c.key, v); renderChips(); c.after && c.after(); UL.event('setting', { k: c.key, v: typeof v === 'number' || typeof v === 'string' ? v : String(v) }); };
       box.appendChild(b);
     }
   }
@@ -796,6 +819,8 @@ function renderChips() {
 $('s-gain').value = settings.gain;
 $('s-gain').oninput = () => { settings.gain = +$('s-gain').value; store.set('gain', settings.gain); };
 $('s-captions').checked = settings.captions;
+$('s-usage').checked = store.get('usage', true);
+$('s-usage').onchange = () => { store.set('usage', $('s-usage').checked); UL.setEnabled($('s-usage').checked); };
 $('s-captions').onchange = () => { settings.captions = $('s-captions').checked; store.set('captions', settings.captions); };
 $('s-titles').checked = settings.titles;
 $('s-titles').onchange = () => { settings.titles = $('s-titles').checked; store.set('titles', settings.titles); refreshTitlesHint(); };
@@ -831,7 +856,7 @@ function pollRoute() {
 const APK_OFFER = /Android/i.test(navigator.userAgent) && !ANDROID && location.protocol === 'https:';
 if (APK_OFFER) { $('apk-row').hidden = false; $('get-app-pill').hidden = false; }
 function openStart() {
-  started = false;
+  started = false; UL.screen('start');
   $('start').hidden = false; $('start-err').hidden = true;
   const MACHINT = MAC ? 'Pick the tab playing music (e.g. open.spotify.com), then Share.' : 'Pick your screen, then Share. Sound comes along.';
   $('tab-hint').textContent = /Firefox|Safari/.test(navigator.userAgent) && !/Chrome|Edg/.test(navigator.userAgent) ? 'This browser can\'t share sound. Chrome or Edge can, or use the microphone.' : MACHINT;
@@ -846,15 +871,19 @@ function openStart() {
   if (APK_OFFER) { const card = $('get-apk').parentElement; card.insertBefore($('apk-hint'), $('src-tab')); card.insertBefore($('get-apk'), $('apk-hint')); }
 }
 function begin() {
-  $('start').hidden = true; started = true; quietSince = performance.now();
+  $('start').hidden = true; started = true; quietSince = performance.now(); watchFrom = performance.now();
+  UL.event('source', { kind: macOn ? 'mac' : demo ? 'demo' : ANDROID ? 'android-' + settings.asource : srcKind }); UL.screen('look');
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   showUI(store.get('seen', false) ? UI_HIDE_MS : 8000);   // a longer first look at the buttons
   store.set('seen', true);
 }
+let srcKind = '';
 async function pick(fn) {
+  srcKind = fn === useMic ? 'mic' : fn === useMac ? 'mac' : 'tab';
   try { if (audioCtx.state === 'suspended') await audioCtx.resume(); await fn(); begin(); }
   catch (e) {
     log('source failed', e);
+    UL.event('source_failed', { kind: srcKind, why: e && e.message === 'noaudio' ? 'nosound' : e && e.name === 'NotAllowedError' ? 'declined' : 'other' });
     const err = $('start-err'); err.hidden = false;
     err.textContent = e && e.message === 'noaudio' ? (MAC ? 'No sound came with that. Try again and pick a tab, like the one playing Spotify.' : 'No sound came with that. Try again and keep "Share system audio" on.')
       : e && e.name === 'NotAllowedError' ? 'Permission was declined. Try again, or pick another option.'
@@ -893,6 +922,10 @@ function init() {
   const canGL = !!document.createElement('canvas').getContext('webgl2');
   if (!canGL) { document.body.innerHTML = '<p class="fatal">Lumisong needs WebGL 2, which this browser doesn\'t offer. Try a recent Chrome, Edge, Firefox or Safari.</p>'; return; }
   if (/[?&]demo\b/.test(location.search)) demo = true;
+  if (!navigator.webdriver && !/^(localhost|127\.)/.test(location.hostname)) {   // not from tests or local copies
+    let v = 'web'; try { if (ANDROID && window.GlowAudio.version) v = 'android ' + window.GlowAudio.version(); else if (MACAPP) v = 'mac'; } catch {}
+    UL.init({ app: 'lumisong-usage', version: v }); UL.setEnabled(store.get('usage', true));
+  }
   createViz();
   CL.setPalette(settings.palette);
   loadMine();
