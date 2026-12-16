@@ -365,7 +365,7 @@ look has one colour.</li>
       ['Lightning', 'a sudden loud moment'],
     ]],
   };
-  // Rows are written [what you see, what you hear] and shown hear → see (Ari, #visualizer 6980: more intuitive).
+  // Rows are written [what you see, what you hear] and shown hear → see.
   const table = (rows) => '<table class="seehear"><tr><th>You hear</th><th></th><th>You see</th></tr>' +
     rows.map(([see, hear]) => `<tr><td>${esc(hear[0].toUpperCase() + hear.slice(1))}</td><td class="arrow">→</td><td>${esc(see[0].toLowerCase() + see.slice(1))}</td></tr>`).join('') + '</table>';
 

@@ -182,7 +182,7 @@ input[type=range] { accent-color: #ff3cac; }
   .sheet { max-height: 94vh; }
 }
 
-/* Fit any screen and text size (Ari, #visualizer 6984: controls wrapped and overlapped on the phone):
+/* Fit any screen and text size:
    the name and chips shrink beside the corner buttons, and the five bottom buttons always share one row. */
 .ui .top .names { flex: 1 1 auto; min-width: 0; }
 .reacts span { max-width: 100%; white-space: normal; }

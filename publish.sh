@@ -1,9 +1,8 @@
 #!/bin/bash
-# Publish a fully green CI build: the APK to the Keel app store (download.arizerner.com; the Keel app installs and updates
-# it for Ari), and the web version plus the same APK to Vercel (project glowmix, https://app.arizerner.com/glowmix/) for
-# laptops and friends. Refuses a run that isn't green (page tests + emulator smoke test). Usage: publish.sh [RUN_ID]
+# Publish a fully green CI build: the APK to the app store (download.arizerner.com), and the web version plus the same
+# APK and the Mac app to Vercel (project glowmix, https://app.arizerner.com/lumisong/). Refuses a run that isn't green (page tests + emulator smoke test). Usage: publish.sh [RUN_ID]
 # publish.sh --web RUN_ID: the web version only, once that run's page tests passed; the site keeps serving the
-# Android app already in the Keel store (iterate on the web, catch Android up later: Ari, #visualizer 6961).
+# Android app already in the store.
 set -euo pipefail
 cd "$(dirname "$0")"
 REPO=Ari-Zerner/glowmix-android

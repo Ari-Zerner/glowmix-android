@@ -98,7 +98,7 @@ function renderRotation() {
     box.appendChild(grid);
   }
 }
-// One order everywhere: the Looks menu, swiping, Next/Back and automatic changes (Ari, #visualizer 6984).
+// One order everywhere: the Looks menu, swiping, Next/Back and automatic changes.
 // Classic (plain) looks first, then Scenes (fancy), then the ones you made.
 const group = (id) => { const l = CL.look(id.slice(6)); return l && l.mine ? 3 : l && l.cat === 'room' ? 2 : CL.fancy(id.slice(6)) ? 1 : 0; };
 function ordered(ids) {
@@ -129,7 +129,7 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 function describe(id, announce) {
   $('preset-name').textContent = lookName(id);
   const tags = reactTags(id);
-  // Just the name on screen: what moves each look is in Explain (Ari, #visualizer 7059: "top-level use is just watching").
+  // Just the name on screen: what moves each look is in Explain.
   if (announce && settings.captions && $('ui').hidden && started) caption((c) => { c.appendChild(el('b', lookName(id))); });
   window.__glowmix.name = lookName(id); window.__glowmix.tags = tags;
 }
@@ -137,7 +137,7 @@ function describe(id, announce) {
 // ---------- drawing ----------
 const canvas = $('c2');
 let audioCtx = null, ready = false, lastSwitch = 0, started = false;
-// Battery (Ari, #visualizer 7075: "It's killer on my phone"). The glows are soft, so phones draw at most one pixel per
+// Battery. The glows are soft, so phones draw at most one pixel per
 // screen point (a Pixel's 2.6x would be ~7x the work), never faster than 60 fps (90/120 Hz screens would add half
 // again), and ~12 fps while nothing is playing. Battery saver halves both.
 const PHONE = ANDROID || /Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -456,8 +456,7 @@ function openInfo(id = current, from = null) {
 }
 
 // ---------- colours per look ----------
-// Each look has its own palette and options and remembers them (Ari 7014, 7126: "each look defines and remembers its
-// own"). Settings → Default colours swaps the palette every look starts from; a look you've picked colours for keeps them.
+// Each look has its own palette and options and remembers them. Settings → Default colours swaps the palette every look starts from; a look you've picked colours for keeps them.
 let lookPal = store.get('lookPal', {});
 function applyLookPals() { for (const [id, p] of Object.entries(lookPal)) CL.setLookPalette(id, p); }
 // Adjust: a 🎛 button on the controls opens a small sheet that leaves the look visible, so each tap shows at once.
@@ -843,7 +842,7 @@ function openStart() {
   const MAC_OFFER = MAC && !MACAPP && location.protocol === 'https:';
   $('get-mac').hidden = !MAC_OFFER; $('mac-hint').hidden = !MAC_OFFER;
   if (MAC_OFFER) { const card = $('get-mac').parentElement; card.insertBefore($('mac-hint'), $('src-tab')); card.insertBefore($('get-mac'), $('mac-hint')); }
-  // On an Android phone the app is the best way in, so it goes first (Ari, #visualizer 6986: it wasn't obvious).
+  // On an Android phone the app is the best way in, so it goes first.
   if (APK_OFFER) { const card = $('get-apk').parentElement; card.insertBefore($('apk-hint'), $('src-tab')); card.insertBefore($('get-apk'), $('apk-hint')); }
 }
 function begin() {
@@ -902,7 +901,7 @@ function init() {
   const last = store.get('last', null);
   // First ever open: the most obviously musical look. After that, where you left off.
   const first = last && exists(last) && !hidden.has(last) && pool().includes(last) ? last
-    : exists('clear:bars') && !hidden.has('clear:bars') ? 'clear:bars' : pool()[0];   // a simple, clear first look (Ari 7288)
+    : exists('clear:bars') && !hidden.has('clear:bars') ? 'clear:bars' : pool()[0];   // a simple, clear first look
   show(first, 0);
   updateCycle(); counts(); renderChips();
   $('src-row').hidden = ANDROID; $('android-src').hidden = !ANDROID;

@@ -45,7 +45,7 @@ vec2 alongLong() { return tall() ? vec2(1. - vUv.y, vUv.x - .5) : vec2(vUv.x, vU
 vec2 longToUv(vec2 q) { return tall() ? vec2(q.y + .5, 1. - q.x) : vec2(q.x, q.y + .5); }
 float longRatio() { return tall() ? uRes.y / uRes.x : uRes.x / uRes.y; }
 // Looks that grow up from a floor (bars, meters, scrolling history): grav() is x = pitch along the floor, y = height.
-// Upright (uDir 1) is the screen itself; sideways the floor is the left edge, low notes at the bottom (Ari 7137).
+// Upright (uDir 1) is the screen itself; sideways the floor is the left edge, low notes at the bottom.
 vec2 grav() { return tall() ? vUv.yx : vUv; }
 vec2 gravToUv(vec2 q) { return tall() ? q.yx : q; }
 vec2 gravRes() { return tall() ? uRes.yx : uRes; }
@@ -62,7 +62,7 @@ vec2 gravRes() { return tall() ? uRes.yx : uRes; }
     forest: { name: 'Forest', c: ['#138a3c', '#9be15d', '#fff1a6'], w: ['green', 'lime', 'pale gold'] },
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
   };
-  // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it (Ari 7014).
+  // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it.
   const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire', 'rain', 'tree', 'dandelion', 'lanterns', 'globe', 'planet', 'koi']);
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
     waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
@@ -903,7 +903,7 @@ void main() {
   col += pal(bx) * smoothstep(.004, 0., abs(q.y - roof)) * step(.06, f) * step(f, .94) * v;   // rooftop line
   o = vec4(max(col, prev(vUv) * .3), 1.);
 }` },
-    // ---------- Sounds around you (cat 'room'): for talk, parties, nature through the mic (Ari 7294/7296). ----------
+    // ---------- Sounds around you (cat 'room'): for talk, parties, nature through the mic. ----------
     // Live ones follow the moment; slow ones draw the last few minutes from hist().
     { id: 'chatter', cat: 'room', name: 'Chatter', pal: 'candy', tags: ['🗣 every sound blows a bubble: high voices high, low voices low', '📏 louder → bigger bubbles', '🌫 hiss and clatter → fizz'], frag: `
 void main() {
@@ -1127,7 +1127,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     if (/alongLong\(/.test(l.frag)) list.push({ key: 'dir', name: 'Direction', choices: [[0, 'Follow the screen'], [1, 'Left to right'], [2, 'Top to bottom']], def: 0 });
     else if (/grav\(/.test(l.frag)) list.push({ key: 'dir', name: 'Direction', choices: [[1, 'Upright'], [2, 'Sideways'], [0, 'Follow the screen']], def: 1 });
     (l.opts || []).slice(0, 2).forEach((o, i) => list.push(Object.assign({ key: 'opt' + i }, o)));
-    if (/prev\(/.test(l.frag)) list.push({ key: 'trail', name: 'Trails', choices: [[1, 'Normal'], [0.8, 'Short'], [0, 'None']], def: l.trail != null ? l.trail : 1 });   // line looks default to none: trails wash a thin line out (Ari 7290)
+    if (/prev\(/.test(l.frag)) list.push({ key: 'trail', name: 'Trails', choices: [[1, 'Normal'], [0.8, 'Short'], [0, 'None']], def: l.trail != null ? l.trail : 1 });   // line looks default to none: trails wash a thin line out
     list.push({ key: 'punch', name: 'Beats', choices: [[0.5, 'Gentle'], [1, 'Normal'], [1.6, 'Strong']], def: 1 });
     return list;
   }
@@ -1165,7 +1165,7 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     data.fill(0);
     data.set(S.spec, 0); data.set(S.peaks, 256); data.set(S.wave, 512); data.set(S.waveL || S.wave, 768); data.set(S.waveR || S.wave, 1024);
     // Row 5: a pitch "fires" on the frame it jumps above its own recent level, and every sounding pitch fires on a beat.
-    // Sound Sparks launches a spark from exactly those (Ari 7135: a function of the sound, no dice).
+    // Sound Sparks launches a spark from exactly those.
     const beatEdge = S.beats !== lastBeats; lastBeats = S.beats;
     for (let b = 0; b < 64; b++) {
       const v = S.spec[b], rise = v - slowSpec[b]; slowSpec[b] += (v - slowSpec[b]) * Math.min(1, dt * 4);
