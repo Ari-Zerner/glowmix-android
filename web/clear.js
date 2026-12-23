@@ -903,6 +903,88 @@ void main() {
   col += pal(bx) * smoothstep(.004, 0., abs(q.y - roof)) * step(.06, f) * step(f, .94) * v;   // rooftop line
   o = vec4(max(col, prev(vUv) * .3), 1.);
 }` },
+    // ---------- Wild (cat 'wild'): give up some clarity to look spectacular. Still only the sound moves them. ----------
+    { id: 'hyperwarp', cat: 'wild', name: 'Hyperwarp', pal: 'neon', tags: ['〰 the sound wave rings the centre and gets sucked into a warp', '🥁 bass → the warp rushes outward faster', '🎹 mids → it twists', '✨ highs → the ripples get wobblier'], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p), a = atan(p.y, p.x);
+  float z = .972 - .04 * uBass - .035 * uBassHit, rot = .01 + .045 * uMid * sin(uTravel * 1.7);
+  vec2 q = mat2(cos(rot), -sin(rot), sin(rot), cos(rot)) * (p * z);
+  q += .006 * vec2(sin(p.y * 7. + uTravel * 5.), sin(p.x * 7. - uTravel * 4.)) * (1. + 2.5 * uTreb);
+  vec3 col = prev(uncentre(q)) * .93;
+  float x = a / 6.28318 + .5, xx = x < .5 ? x * 2. : 2. - x * 2.;
+  float R = .15 + .09 * uBass + swav(xx) * .2 * (.5 + uLevel), d = abs(r - R);
+  float hue = abs(fract(uTravel * .4 + xx * .5) * 2. - 1.);
+  col += pal(hue) * (smoothstep(.008, 0., d) + exp(-d * 60.) * .12) * (.5 + uLevel);
+  col += pal(1. - hue) * exp(-r * 20.) * uBassHit;
+  o = vec4(min(col, vec3(1.)), 1.);
+}` },
+    { id: 'julia', cat: 'wild', name: 'Julia Bloom', pal: 'sunset', tags: ['🌀 a fractal that keeps changing shape as the music plays', '🥁 a kick → it lunges toward you', '📏 louder → brighter', '🎹 mids → it frays and splits'], frag: `
+void main() {
+  vec2 p = centred() * (2.7 - .55 * uBassHit - .25 * uBass);
+  float ca = cos(uTravel * .15), sa = sin(uTravel * .15); p = mat2(ca, -sa, sa, ca) * p;
+  float an = uTravel * .9; vec2 c = (.7885 - .035 * uMid) * vec2(cos(an), sin(an));
+  vec2 z = p; float n = 0., m = 0.;
+  for (int i = 0; i < 48; i++) { z = vec2(z.x * z.x - z.y * z.y, 2. * z.x * z.y) + c; m = dot(z, z); if (m > 64.) break; n += 1.; }
+  float s = n < 48. ? clamp((n - log2(log2(m)) + 4.) / 48., 0., 1.) : 0.;   // smooth escape count; 0 inside the set
+  float hue = abs(fract(s * 2.5 + uTravel * .3) * 2. - 1.);
+  vec3 col = pal(hue) * pow(s, .45) * (.8 + 1. * uLevel + .6 * uBeat);
+  col += pal(uPitch) * step(48., n) * .08 * (1. + 3. * uTreb);
+  o = vec4(max(col, prev(vUv) * .55), 1.);
+}` },
+    { id: 'maze', cat: 'wild', name: 'Mirror Maze', pal: 'candy', opts: [{ name: 'Mirrors', choices: [[6, '6'], [8, '8'], [12, '12']], def: 8 }], tags: ['🪞 the spectrum drawn as a flower, then mirrored and echoed outward forever', '🥁 bass → the flower swells and the echoes rush', '🎹 the petals: low notes near the mirror lines, high notes between'], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p), a = atan(p.y, p.x), seg = 6.28318 / uOpt0;
+  float aa = mod(a + uTravel * .8, seg); aa = abs(aa - seg * .5);
+  vec2 k = r * vec2(cos(aa), sin(aa));
+  vec3 col = prev(uncentre(k * (.975 - .03 * uBass - .02 * uBassHit))) * .9;
+  float bx = aa / (seg * .5), R = .1 + .06 * uBass + .05 * uBassHit, h = spec(bx) * .3;
+  float hue = abs(fract(bx * .7 + uTravel * .3) * 2. - 1.);
+  col += pal(hue) * smoothstep(.008, 0., abs(r - R - h)) * (.5 + .8 * uLevel);
+  col += pal(1. - hue) * smoothstep(R * .4, 0., r) * .7 * uBassHit;
+  o = vec4(min(col, vec3(1.)), 1.);
+}` },
+    { id: 'plasma', cat: 'wild', name: 'Plasma Storm', pal: 'glow', tags: ['🌩 a churning storm of light', '🥁 bass → it churns harder', '✨ highs → bright filaments crackle', '📏 louder → brighter, 💥 beats → a flash'], frag: `
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 1.7; a *= .5; } return s; }
+void main() {
+  vec2 p = centred() * 2.5; float t = uTravel * 1.2;
+  vec2 q = vec2(fbm(p + vec2(0., t)), fbm(p + vec2(5.2, 1.3) - t * .7));
+  float w = 2. + 3. * uBass + 2. * uBassHit;
+  vec2 r = vec2(fbm(p + w * q + vec2(1.7, 9.2) + t * .5), fbm(p + w * q + vec2(8.3, 2.8)));
+  float f = fbm(p + w * r);
+  float hue = abs(fract(f * 1.6 + length(q) * .6 + uTravel * .15) * 2. - 1.);
+  vec3 col = pal(hue) * (.2 + 1.6 * f * f * (.6 + uLevel));
+  col += pal(1.) * pow(smoothstep(.55, .85, length(r)), 3.) * (.3 + 2. * uTreb);
+  col *= 1. + .6 * uBeat;
+  o = vec4(col, 1.);
+}` },
+    { id: 'neontunnel', cat: 'wild', name: 'Neon Tunnel', pal: 'fire', tags: ['🚇 flying down a tunnel of light', '🎚 the walls light up by pitch: bass along the floor, highs on the ceiling', '📏 louder → faster', '🥁 a kick → the light at the end flares'], frag: `
+void main() {
+  vec2 p = centred() - .08 * vec2(sin(uTravel * 1.3), cos(uTravel * 1.1));
+  float r = max(length(p), .002), a = atan(p.y, p.x) / 6.28318 + .5;
+  float z = .3 / r + uTravel * 3., tw = a + .06 * z * sin(uTravel * .5);
+  vec2 g = vec2(tw * 10., z * 4.), f = abs(fract(g) - .5);
+  float grid = max(smoothstep(.4, .5, f.y), smoothstep(.45, .5, f.x) * .6);
+  float ang = abs(fract(tw + .25) * 2. - 1.), e = spec(ang);
+  float hue = abs(fract(floor(g.y) * .17 + ang * .3 + uTravel * .1) * 2. - 1.);
+  float fog = smoothstep(.03, .5, r);
+  vec3 col = pal(hue) * grid * (.25 + 1.6 * e) * fog;
+  col += pal(hue) * pow(1. - fract(uDance), 4.) * .08 * fog;
+  col += pal(uPitch) * smoothstep(.12, 0., r) * (.2 + uBassHit + .5 * uBass);
+  o = vec4(max(col, prev(vUv) * .45), 1.);
+}` },
+    { id: 'vortex', cat: 'wild', name: 'Rainbow Vortex', pal: 'ocean', opts: [{ name: 'Arms', choices: [[3, '3'], [5, '5'], [8, '8']], def: 5 }], tags: ['🌀 spiral arms pouring into the centre', '🎚 bass glows near the middle, highs out at the rim', '📏 louder → fatter arms', '🎹 mids → tighter coils'], frag: `
+void main() {
+  vec2 p = centred(); float r = max(length(p), .001), a = atan(p.y, p.x), lr = log(r);
+  float v = a * uOpt0 / 6.28318 + lr * (1.4 + 1.2 * uMid) + uTravel * 2., band = abs(fract(v) - .5);
+  float wd = .08 + .25 * uLevel, arm = 1. - smoothstep(wd * .5, wd, band);
+  float hue = abs(fract(lr * .5 - uTravel * .3) * 2. - 1.), e = spec(clamp(r * 1.5, 0., 1.));
+  vec3 col = pal(hue) * arm * (.25 + 1.4 * e) * smoothstep(.01, .08, r);
+  col += pal(1. - hue) * exp(-r * 14.) * (.3 + 1.5 * uBassHit);
+  float tw = .02 + .03 * uBass; vec2 q = mat2(cos(tw), -sin(tw), sin(tw), cos(tw)) * p * 1.02;
+  o = vec4(max(col, prev(uncentre(q)) * .75), 1.);
+}` },
     // ---------- Sounds around you (cat 'room'): for talk, parties, nature through the mic. ----------
     // Live ones follow the moment; slow ones draw the last few minutes from hist().
     { id: 'chatter', cat: 'room', name: 'Chatter', pal: 'candy', tags: ['🗣 every sound blows a bubble: high voices high, low voices low', '📏 louder → bigger bubbles', '🌫 hiss and clatter → fizz'], frag: `

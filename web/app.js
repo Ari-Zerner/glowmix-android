@@ -33,7 +33,7 @@ let hidden = new Set(store.get('hidden', []));   // looks taken out of rotation 
 // Which looks swipes and automatic changes go through: whole categories in or out, single looks in or out on top
 // (a look ticked in a category that's out is "pinned"), and optionally only loved ones. Categories come from the
 // look itself (l.cat) when it says, so new sources (a marketplace) just add categories.
-const CATS = [['plain', 'Classic'], ['fancy', 'Scenes'], ['room', 'Sounds around you'], ['mine', 'Yours']];
+const CATS = [['plain', 'Classic'], ['fancy', 'Scenes'], ['wild', 'Wild'], ['room', 'Sounds around you'], ['mine', 'Yours']];
 const oldPack = store.get('pack2', null);   // the old single choice, carried over once
 let catsOff = new Set(store.get('catsOff', oldPack === 'plain' ? ['fancy', 'mine'] : oldPack === 'fancy' ? ['plain', 'mine'] : []));
 let pinned = new Set(store.get('pinned', []));
@@ -51,12 +51,12 @@ refreshClearIds();
 const exists = (id) => clearIds.includes(id);
 function packIds(pack) {
   if (pack === 'fav') return [...favs].filter(exists);
-  if (pack === 'plain' || pack === 'fancy' || pack === 'room') return clearIds.filter((id) => catOf(id) === pack);
-  if (pack === 'mine') return clearIds.filter((id) => group(id) === 3);
+  if (pack === 'plain' || pack === 'fancy' || pack === 'wild' || pack === 'room') return clearIds.filter((id) => catOf(id) === pack);
+  if (pack === 'mine') return clearIds.filter((id) => group(id) === 4);
   return clearIds.slice();
 }
 const reachable = () => clearIds.slice();
-function catOf(id) { const l = CL.look(id.slice(6)); return (l && l.cat) || ['plain', 'fancy', 'room', 'mine'][group(id)]; }
+function catOf(id) { const l = CL.look(id.slice(6)); return (l && l.cat) || ['plain', 'fancy', 'wild', 'room', 'mine'][group(id)]; }
 const inCats = (id) => !catsOff.has(catOf(id)) || pinned.has(id);
 // Stereo-only looks (Stereo Scope) sit out while the sound is mono: the mic, the demo beat, the phone and Mac apps, mono tracks.
 let isStereo = false, stereoWidth = 0;
@@ -100,7 +100,7 @@ function renderRotation() {
 }
 // One order everywhere: the Looks menu, swiping, Next/Back and automatic changes.
 // Classic (plain) looks first, then Scenes (fancy), then the ones you made.
-const group = (id) => { const l = CL.look(id.slice(6)); return l && l.mine ? 3 : l && l.cat === 'room' ? 2 : CL.fancy(id.slice(6)) ? 1 : 0; };
+const group = (id) => { const l = CL.look(id.slice(6)); return l && l.mine ? 4 : l && l.cat === 'room' ? 3 : l && l.cat === 'wild' ? 2 : CL.fancy(id.slice(6)) ? 1 : 0; };
 function ordered(ids) {
   return ids.slice().sort((a, b) => (group(a) - group(b)) || clearIds.indexOf(a) - clearIds.indexOf(b));
 }
@@ -404,7 +404,7 @@ window.glowBack = function () {
 
 // ---------- look picker ----------
 let pickTab = null;
-const TABS = () => [['clear', `All (${clearIds.length})`], ['plain', `Classic (${packIds('plain').length})`], ['fancy', `Scenes (${packIds('fancy').length})`], ['room', `Sounds around you (${packIds('room').length})`]]
+const TABS = () => [['clear', `All (${clearIds.length})`], ['plain', `Classic (${packIds('plain').length})`], ['fancy', `Scenes (${packIds('fancy').length})`], ['wild', `Wild (${packIds('wild').length})`], ['room', `Sounds around you (${packIds('room').length})`]]
   .concat(packIds('mine').length ? [['mine', `Yours (${packIds('mine').length})`]] : []).concat([['fav', `♥ Loved (${packIds('fav').length})`]]);
 function openPicker() {
   if (!pickTab) pickTab = 'clear';

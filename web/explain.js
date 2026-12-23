@@ -364,6 +364,47 @@ look has one colour.</li>
       ['A clear sky with stars and the moon', 'a quiet room'],
       ['Lightning', 'a sudden loud moment'],
     ]],
+    // Wild looks: spectacle first, so the tables say what nudges them rather than what draws them.
+    hyperwarp: ['A wild one: the sound wave is drawn as a ring, and every frame the last picture is zoomed, turned and rippled, so it streams outward into a warp tunnel.', [
+      ['The wobbling ring in the middle', 'the sound wave itself'],
+      ['The warp rushing outward faster', 'bass, and kicks most of all'],
+      ['The tunnel twisting', 'voices and instruments in the middle range'],
+      ['The ripples getting wobblier', 'cymbals and hi-hats'],
+      ['A flash in the centre', 'a kick drum'],
+    ]],
+    julia: ['A wild one: a Julia set, the fractal you get by squaring a number over and over. The music steers the number it adds each time, so the shape keeps melting into new ones.', [
+      ['The fractal changing shape', 'the music going on (it changes faster when it is busy and loud)'],
+      ['It lunging toward you', 'a kick drum'],
+      ['It getting brighter', 'louder music and beats'],
+      ['Its edges fraying and splitting', 'the middle range: voices and instruments'],
+    ]],
+    maze: ['A wild one: the spectrum drawn as a flower, mirrored into a kaleidoscope, and every frame the last picture is folded and pushed outward, so echoes of the flower pour off the screen.', [
+      ['Petals poking out', 'loud pitches: low notes near the mirror lines, high notes between them'],
+      ['The flower swelling and the echoes rushing out', 'bass'],
+      ['A burst in the centre', 'a kick drum'],
+      ['The mirrors turning', 'the music going on'],
+    ]],
+    plasma: ['A wild one: layers of smooth noise bent through each other (domain warping), so it looks like a storm of glowing gas.', [
+      ['The storm churning harder', 'bass and kicks'],
+      ['Bright filaments crackling', 'cymbals and hi-hats'],
+      ['Everything brighter', 'louder music'],
+      ['A flash', 'a beat'],
+      ['It drifting along', 'the music going on (faster when it is busy)'],
+    ]],
+    neontunnel: ['A wild one: a tunnel drawn with one trick (depth is 1 divided by the distance from the centre), its walls lit by the spectrum.', [
+      ['The floor of the tunnel lighting up', 'bass'],
+      ['The sides lighting up', 'the middle range'],
+      ['The ceiling lighting up', 'the highest sounds'],
+      ['Flying faster', 'louder, busier music'],
+      ['The light at the end flaring', 'a kick drum'],
+    ]],
+    vortex: ['A wild one: spiral arms drawn in log-polar coordinates, so they coil forever into the centre.', [
+      ['The arms glowing near the middle', 'bass'],
+      ['The arms glowing out at the rim', 'the highest sounds'],
+      ['Fatter arms', 'louder music'],
+      ['Tighter coils', 'the middle range: voices and instruments'],
+      ['A burst in the centre', 'a kick drum'],
+    ]],
   };
   // Rows are written [what you see, what you hear] and shown hear → see.
   const table = (rows) => '<table class="seehear"><tr><th>You hear</th><th></th><th>You see</th></tr>' +
