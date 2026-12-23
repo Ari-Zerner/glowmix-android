@@ -423,6 +423,17 @@ look has one colour.</li>
       ['Highlights sparkling', 'cymbals and hi-hats'],
       ['Everything brighter', 'louder music'],
     ]],
+    prism: ['A wild one: a Voronoi mosaic (every point belongs to its nearest seed), each shard given its own pitch.', [
+      ['A shard lighting up', 'its pitch sounding (low pitches {low}, high ones {high})'],
+      ['The cracks flaring', 'a kick drum, and a little on every beat'],
+      ['The shards drifting faster', 'louder, busier music'],
+    ]],
+    hyperspace: ['A wild one: star streaks flying out from the centre, each star given its own pitch.', [
+      ['A star blazing', 'its pitch sounding'],
+      ['Longer streaks', 'louder music'],
+      ['A jolt forward', 'a kick drum'],
+      ['Flying faster', 'busier music'],
+    ]],
   };
   // Rows are written [what you see, what you hear] and shown hear → see.
   const table = (rows) => '<table class="seehear"><tr><th>You hear</th><th></th><th>You see</th></tr>' +

@@ -1036,6 +1036,31 @@ void main() {
   col += vec3(1.) * pow(max(dot(rf, normalize(vec3(.3, .5, 1.))), 0.), 40.) * (.4 + 2. * uTreb);
   o = vec4(col, 1.);
 }` },
+    { id: 'prism', cat: 'wild', name: 'Prism Shatter', pal: 'glow', tags: ['💎 a shifting mosaic of glass, each shard tuned to its own pitch', '🎚 a shard lights up when its pitch sounds', '🥁 a kick → the cracks flare', '📏 louder → the shards drift faster'], frag: `
+void main() {
+  vec2 p = centred() * 5., ip = floor(p), fp = fract(p), best = vec2(0.); float d1 = 9., d2 = 9.;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = vec2(i, j), c = ip + g, h = vec2(hash(c), hash(c + 17.3));
+    float d = length(g + .5 + .4 * sin(uTravel * 1.5 + h * 6.28) - fp);
+    if (d < d1) { d2 = d1; d1 = d; best = c; } else if (d < d2) d2 = d;
+  }
+  float k = hash(best + 3.1), e = spec(k), edge = smoothstep(.07, 0., d2 - d1);
+  vec3 col = pal(k) * (.12 + 1.4 * e) * (1. - .5 * d1) + pal(1. - k) * edge * (.3 + 1.4 * uBassHit + .4 * uBeat);
+  o = vec4(max(col, prev(vUv) * .6), 1.);
+}` },
+    { id: 'hyperspace', cat: 'wild', name: 'Hyperspace', pal: 'ice', tags: ['🌠 stars streaking past at light speed', '🎚 each star has a pitch and blazes when it sounds', '📏 louder → longer streaks', '🥁 a kick → a jolt forward'], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p), a = atan(p.y, p.x) / 6.28318 + .5;
+  vec3 col = prev(uncentre(p * (.96 - .03 * uBassHit))) * .8;
+  for (int k = 0; k < 3; k++) {
+    float n = 70. + 40. * float(k), ai = floor(a * n), h = hash(vec2(ai, float(k) * 7.1 + 1.));
+    float z = fract(h * 7.1 + uTravel * (.6 + .8 * h)), rr = z * z * 1.3 + .02, len = .02 + (.25 * uLevel + .15 * uBassHit) * z;
+    float side = abs(fract(a * n) - .5) / n * 6.28318 * r;
+    float streak = smoothstep(.0035 + .004 * z, 0., side) * smoothstep(rr - len, rr, r) * step(r, rr);
+    col += pal(h) * streak * z * (.4 + 2.2 * spec(h));
+  }
+  o = vec4(min(col, vec3(1.2)), 1.);
+}` },
     // ---------- Sounds around you (cat 'room'): for talk, parties, nature through the mic. ----------
     // Live ones follow the moment; slow ones draw the last few minutes from hist().
     { id: 'chatter', cat: 'room', name: 'Chatter', pal: 'candy', tags: ['🗣 every sound blows a bubble: high voices high, low voices low', '📏 louder → bigger bubbles', '🌫 hiss and clatter → fizz'], frag: `
