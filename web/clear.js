@@ -985,6 +985,57 @@ void main() {
   float tw = .02 + .03 * uBass; vec2 q = mat2(cos(tw), -sin(tw), sin(tw), cos(tw)) * p * 1.02;
   o = vec4(max(col, prev(uncentre(q)) * .75), 1.);
 }` },
+    { id: 'inkmelt', cat: 'wild', name: 'Ink Melt', pal: 'candy', tags: ['💧 every note drops a blot of ink, high notes high, low notes low', '🌊 the ink swirls and melts into marbling', '🥁 bass → it swirls harder'], frag: `
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  vec2 p = centred(), s = p * 1.8 + uTravel * .8; float e = .05;
+  vec2 curl = vec2(vn(s + vec2(0., e)) - vn(s - vec2(0., e)), vn(s - vec2(e, 0.)) - vn(s + vec2(e, 0.))) / (2. * e);   // swirls that never sink
+  vec3 col = prev(uncentre(p - curl * (.004 + .01 * uBass + .015 * uBassHit))) * .994;
+  float H = .45 * fitScale().y;
+  for (int i = 0; i < 8; i++) {
+    vec3 nt = note(i); if (nt.z <= 0. || nt.y > .2) continue;
+    vec2 at = vec2(.42 * fitScale().x * sin(nt.x * 41.), (nt.x - .5) * 2. * H * .85);
+    col = max(col, pal(nt.x) * smoothstep(.04 + .08 * nt.z, 0., length(p - at)) * 1.1);
+  }
+  o = vec4(col, 1.);
+}` },
+    { id: 'gyroid', cat: 'wild', name: 'Gyroid Flight', pal: 'neon', tags: ['🛸 flying through endless glowing caves', '🥁 bass → the walls thicken and close in', '🎚 the glowing veins light up by pitch: bass nearby, highs far ahead', '💥 beats → bands of light run along the walls'], frag: `
+float gy(vec3 q) { return dot(sin(q * 2.), cos(q.yzx * 2.)); }
+void main() {
+  vec2 p = centred();
+  // On the line x = pi/4, y = 0 the gyroid is exactly 1 all the way: the middle of a channel, so we never hit a wall.
+  vec3 ro = vec3(.7854, 0., uTravel * 3.), rd = normalize(vec3(p, 1.));
+  float ca = cos(uTravel * .25), sa = sin(uTravel * .25); rd.xy = mat2(ca, -sa, sa, ca) * rd.xy;
+  float th = .05 + .15 * uBass + .12 * uBassHit, t = 0., n = 0.;
+  for (int i = 0; i < 48; i++) {
+    float d = (abs(gy(ro + rd * t)) - th) * .3;
+    if (d < .003 || t > 8.) break; t += d; n += 1.;
+  }
+  vec3 q = ro + rd * t; float fog = exp(-t * .45), e = .01, g = gy(q);
+  vec3 nr = normalize(vec3(gy(q + vec3(e, 0, 0)), gy(q + vec3(0, e, 0)), gy(q + vec3(0, 0, e))) - g) * sign(g);
+  float lit = .35 + .65 * max(dot(nr, -rd), 0.);
+  float hue = abs(fract(q.z * .07 + lit * .25) * 2. - 1.);
+  float veins = smoothstep(.12, 0., abs(dot(sin(q * 7.), cos(q.yzx * 7.)))), sp = spec(clamp(t / 8., 0., 1.));
+  vec3 col = pal(hue) * lit * lit * fog * (.12 + .45 * uLevel) + pal(1. - hue) * veins * fog * (.3 + 2. * sp);
+  float z = q.z - uTravel * 3.;
+  col += pal(uPitch) * fog * smoothstep(.12, 0., abs(fract(z * .5 - fract(uDance)) - .5)) * pow(1. - fract(uDance), 2.) * .7;
+  o = vec4(col, 1.);
+}` },
+    { id: 'chrome', cat: 'wild', name: 'Liquid Chrome', pal: 'glow', tags: ['🪩 a pool of liquid metal reflecting coloured light', '🥁 bass → ripples spread from the middle', '🎹 mids → it ripples sideways', '✨ highs → the highlights sparkle'], frag: `
+float hgt(vec2 p) { float r = length(p);
+  return .5 * sin(p.x * 3. + uTravel * 2.) * sin(p.y * 2.7 - uTravel * 1.6)
+    + .35 * sin(r * 12. - uTravel * 8.) * (.15 + uBass + uBassHit) * exp(-r * 1.2)
+    + .25 * sin((p.x + p.y) * 5. + uTravel * 3.) * uMid; }
+void main() {
+  vec2 p = centred() * 2.; float e = .01, h = hgt(p);
+  vec3 n = normalize(vec3(-(hgt(p + vec2(e, 0.)) - h) / e, -(hgt(p + vec2(0., e)) - h) / e, 2.5));
+  vec3 rf = reflect(vec3(0., 0., -1.), n);
+  float env = .5 + .5 * sin(rf.y * 9. + rf.x * 3.);
+  vec3 col = pal(abs(fract(rf.x * .6 + .5 + uTravel * .1) * 2. - 1.)) * (.2 + .9 * env) * (.6 + .6 * uLevel);
+  col += vec3(1.) * pow(max(dot(rf, normalize(vec3(.3, .5, 1.))), 0.), 40.) * (.4 + 2. * uTreb);
+  o = vec4(col, 1.);
+}` },
     // ---------- Sounds around you (cat 'room'): for talk, parties, nature through the mic. ----------
     // Live ones follow the moment; slow ones draw the last few minutes from hist().
     { id: 'chatter', cat: 'room', name: 'Chatter', pal: 'candy', tags: ['🗣 every sound blows a bubble: high voices high, low voices low', '📏 louder → bigger bubbles', '🌫 hiss and clatter → fizz'], frag: `

@@ -405,6 +405,24 @@ look has one colour.</li>
       ['Tighter coils', 'the middle range: voices and instruments'],
       ['A burst in the centre', 'a kick drum'],
     ]],
+    inkmelt: ['A wild one: notes drop blots of ink, and every frame the last picture is pushed along a swirling flow, so the blots melt into marbling.', [
+      ['A new blot of ink', 'a note starting (high notes high, low notes low; colour = pitch)'],
+      ['A bigger blot', 'a stronger note'],
+      ['The ink swirling harder', 'bass, and kicks most of all'],
+    ]],
+    gyroid: ['A wild one: a flight through a gyroid, a curved surface that repeats forever, drawn by ray marching.', [
+      ['The walls thickening and closing in', 'bass and kicks'],
+      ['Flying faster, brighter walls', 'louder, busier music'],
+      ['A band of light running down the walls', 'a beat'],
+      ['Glowing veins lighting up nearby', 'bass'],
+      ['Glowing veins lighting up far ahead', 'the highest sounds'],
+    ]],
+    chrome: ['A wild one: a pool of liquid metal; the slope at each point picks which colour it reflects.', [
+      ['Rings spreading from the middle', 'bass and kicks'],
+      ['Ripples running across it', 'the middle range: voices and instruments'],
+      ['Highlights sparkling', 'cymbals and hi-hats'],
+      ['Everything brighter', 'louder music'],
+    ]],
   };
   // Rows are written [what you see, what you hear] and shown hear → see.
   const table = (rows) => '<table class="seehear"><tr><th>You hear</th><th></th><th>You see</th></tr>' +
