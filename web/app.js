@@ -36,6 +36,8 @@ let hidden = new Set(store.get('hidden', []));   // looks taken out of rotation 
 const CATS = [['plain', 'Classic'], ['fancy', 'Scenes'], ['wild', 'Wild'], ['room', 'Sounds around you'], ['mine', 'Yours']];
 const oldPack = store.get('pack2', null);   // the old single choice, carried over once
 let catsOff = new Set(store.get('catsOff', oldPack === 'plain' ? ['fancy', 'mine'] : oldPack === 'fancy' ? ['plain', 'mine'] : []));
+// Sounds around you starts out of rotation: those looks are for talk and rooms, not songs. Applied once to everyone, then it's their choice.
+if (!store.get('roomOut', false)) { catsOff.add('room'); store.set('catsOff', [...catsOff]); store.set('roomOut', true); }
 let pinned = new Set(store.get('pinned', []));
 let lovedOnly = store.get('lovedOnly', oldPack === 'fav');
 
@@ -413,7 +415,7 @@ function openPicker() {
 }
 function thumbStyle(id) {
   const L = CL.look(id.slice(6));
-  if (L && L.mine) { const c = (CL.PALETTES[L.pal] || CL.PALETTES.glow).c; return `background:linear-gradient(135deg,${c[0]},${c[1]} 55%,${c[2]})`; }
+  if (L && L.mine) { const c = (CL.PALETTES[L.pal] || CL.PALETTES.glow).c; return `background:linear-gradient(135deg,${c.join(',')})`; }
   const built = CL.LOOKS.filter((l) => !l.mine), i = built.findIndex((l) => 'clear:' + l.id === id), n = built.length;
   return `background-image:url(clear-thumbs.jpg);background-size:${n * 100}% 100%;background-position:${n > 1 ? i / (n - 1) * 100 : 0}% 0`;
 }

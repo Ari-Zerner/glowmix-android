@@ -26,12 +26,21 @@ float swav(float x) { return texture(uData, vec2((128. + clamp(x, 0., 1.) * 127.
 float hist(float x, int k) { return texture(uData, vec2(clamp(x, 0., 1.) * 255. / 256. + .5 / 256., (6.5 + float(k)) / 10.)).r; }
 float wav(float x) { return texture(uData, vec2(clamp(x, 0., 1.) * 255. / 256. + .5 / 256., 2.5 / 10.)).r; }
 uniform vec3 uPalA, uPalB, uPalC;   // the look's palette: low, middle, high pitch
-vec3 pal(float x) { x = clamp(x, 0., 1.);
-  return x < .5 ? mix(uPalA, uPalB, x * 2.) : mix(uPalB, uPalC, x * 2. - 1.); }
+uniform vec3 uPal[7];               // the same palette as seven even steps, so it can hold a whole rainbow
+vec3 pal(float x) { x = clamp(x, 0., 1.) * 6.; int i = min(int(x), 5); return mix(uPal[i], uPal[i + 1], x - float(i)); }
 // No sin(): phone GPUs lose precision on sin of large numbers (frame counts), which made the hash constant (Sound Sparks went black).
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// Smooth noise, 0..1 (simplex): slopes on a grid of triangles, so no square edges show, even when the noise bends other
+// noise. Blending random values between the corners of a square grid leaves visible boxes.
+float softCorner(vec2 i, vec2 d) { float h = hash(i); return dot(vec2(h, fract(h * 57.31)) * 2. - 1., d); }
+float softNoise(vec2 p) { p *= .65;
+  vec2 i = floor(p + (p.x + p.y) * .366025), a = p - i + (i.x + i.y) * .211325, k = a.x > a.y ? vec2(1, 0) : vec2(0, 1);
+  vec2 b = a - k + .211325, c = a - .57735;
+  vec3 h = max(.5 - vec3(dot(a, a), dot(b, b), dot(c, c)), 0.); h *= h; h *= h;
+  return clamp(.5 + 40. * dot(h, vec3(softCorner(i, a), softCorner(i + k, b), softCorner(i + 1., c))), 0., 1.); }
 // The last frame, minus a hair: 8-bit feedback multiplied by a decay near 1 never reaches black (it rounds back up).
-vec3 prev(vec2 uv) { return max(texture(uPrev, uv).rgb - 1.6 / 255., 0.) * uTrail; }
+// Past the edge of the screen it mirrors: repeating the edge pixel would smear straight streaks in from the sides.
+vec3 prev(vec2 uv) { uv = 1. - abs(1. - mod(uv, 2.)); return max(texture(uPrev, uv).rgb - 1.6 / 255., 0.) * uTrail; }
 vec3 kept(vec2 uv) { return texture(uPrev, uv).rgb; }   // for scrolling history, which must not fade per frame
 // Centred coordinates in units of the screen's shorter side, so round looks fit upright phones as well as wide screens.
 vec2 fitScale() { return uRes / min(uRes.x, uRes.y); }
@@ -51,7 +60,7 @@ vec2 gravToUv(vec2 q) { return tall() ? q.yx : q; }
 vec2 gravRes() { return tall() ? uRes.yx : uRes; }
 `;
   const COLOUR = '{colour}';   // filled in with the look's palette words
-  // Palettes: [low, middle, high] colours and the words for them. Colour always tracks pitch; the palette sets the mood.
+  // Palettes: colours from low pitch to high (three or more, evenly spaced) and words for low, middle and high. Colour always tracks pitch; the palette sets the mood.
   const PALETTES = {
     glow:   { name: 'Glow',   c: ['#ff3873', '#ad4dff', '#33d1ff'], w: ['pink', 'purple', 'blue'] },
     sunset: { name: 'Sunset', c: ['#5b2a9e', '#ff4f8b', '#ffb05c'], w: ['violet', 'rose', 'peach'] },
@@ -61,6 +70,12 @@ vec2 gravRes() { return tall() ? uRes.yx : uRes; }
     ice:    { name: 'Ice',    c: ['#4d5cff', '#8fc8ff', '#ffffff'], w: ['indigo', 'sky blue', 'white'] },
     forest: { name: 'Forest', c: ['#138a3c', '#9be15d', '#fff1a6'], w: ['green', 'lime', 'pale gold'] },
     candy:  { name: 'Candy',  c: ['#ff5fc1', '#ffd166', '#5fe3ff'], w: ['pink', 'yellow', 'aqua'] },
+    rainbow: { name: 'Rainbow', c: ['#ff2a3c', '#ff8a1f', '#ffe72e', '#2dea5b', '#1fdcff', '#3a62ff', '#b83dff'], w: ['red', 'green', 'violet'] },
+    tropical: { name: 'Tropical', c: ['#ff4f5e', '#ffb52e', '#00d9b0'], w: ['coral', 'mango', 'turquoise'] },
+    acid:   { name: 'Acid',   c: ['#7a1fff', '#12e07a', '#f2ff3a'], w: ['violet', 'green', 'acid yellow'] },
+    berry:  { name: 'Berry',  c: ['#a3123f', '#ff3d6e', '#ffd3de'], w: ['wine', 'raspberry', 'blush'] },
+    ultraviolet: { name: 'Ultraviolet', c: ['#3a12ff', '#c414ff', '#ffa3f4'], w: ['deep violet', 'purple', 'pale pink'] },
+    moonlight: { name: 'Moonlight', c: ['#4a5878', '#a9b6cc', '#ffffff'], w: ['slate', 'silver', 'white'] },
   };
   // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it.
   const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire', 'rain', 'tree', 'dandelion', 'lanterns', 'globe', 'planet', 'koi']);
@@ -71,6 +86,10 @@ vec2 gravRes() { return tall() ? uRes.yx : uRes; }
   const words = (id) => palOf(id).w;
   const colourTag = (id) => { const w = words(id); return `🌈 colour = pitch (${w[0]} low, ${w[2]} high)`; };
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  // A palette sampled at n even steps (what the shader's uPal holds).
+  function steps(c, n) { const v = c.map(rgb), out = [];
+    for (let i = 0; i < n; i++) { const x = i / (n - 1) * (v.length - 1), k = Math.min(Math.floor(x), v.length - 2); for (let j = 0; j < 3; j++) out.push(v[k][j] + (v[k + 1][j] - v[k][j]) * (x - k)); }
+    return out; }
   const LOOKS = [
     { id: 'bars', name: 'Spectrum Bars', opts: [{ name: 'Bars', choices: [[24, '24'], [48, '48'], [96, '96']], def: 48 }, { name: 'Peak markers', choices: [[1, 'On'], [0, 'Off']], def: 1 }], tags: ['🎚 a bar per pitch, low notes left', '📏 taller = louder', COLOUR], frag: `
 void main() {
@@ -171,9 +190,9 @@ void main() {
     float d = fract(float(L) / 5. + uTravel), sc = mix(16., .7, d), fade = smoothstep(0., .3, d) * smoothstep(1., .8, d);
     vec2 g = p * sc + float(L) * 17.3, id = floor(g), f = fract(g) - .5;
     vec2 off = vec2(hash(id + 3.1), hash(id + 7.7)) - .5;
-    float band = hash(id + 11.), lv = spec(band), dist = length(f - off * .7);
+    float band = hash(id + 11.), lv = spec(band), dist = length(f - off * .5);   // stays .25 clear of its cell's edge, so the glow is never cut off square
     float size = .035 + .08 * lv + .03 * uBeat;
-    col += pal(band) * (smoothstep(size, 0., dist) + .3 * smoothstep(size * 3., 0., dist)) * fade * (.45 + 2.2 * lv) * step(.35, hash(id));
+    col += pal(band) * (smoothstep(size, 0., dist) + .3 * smoothstep(min(size * 3., .25), 0., dist)) * fade * (.45 + 2.2 * lv) * step(.35, hash(id));
   }
   o = vec4(max(col, prev(vUv) * .55), 1.);
 }` },
@@ -243,12 +262,10 @@ void main() {
   o = vec4(max(col, prev(uncentre(p * .99)) * .86), 1.);
 }` },
     { id: 'liquid', name: 'Liquid Light', pal: 'ocean', tags: ['💧 bass, voices and highs each pour their own ink', '🥁 bass → the liquid churns harder', '✨ highs → fine ripples on the surface'], frag: `
-float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 vec2 curl(vec2 p) { float e = .01, t = uTravel * 1.5;
-  float a = n2(p * 2.5 + t) + .5 * n2(p * 5. - t);
-  float b = n2((p + vec2(e, 0)) * 2.5 + t) + .5 * n2((p + vec2(e, 0)) * 5. - t);
-  float c = n2((p + vec2(0, e)) * 2.5 + t) + .5 * n2((p + vec2(0, e)) * 5. - t);
+  float a = softNoise(p * 2.5 + t) + .5 * softNoise(p * 5. - t);
+  float b = softNoise((p + vec2(e, 0)) * 2.5 + t) + .5 * softNoise((p + vec2(e, 0)) * 5. - t);
+  float c = softNoise((p + vec2(0, e)) * 2.5 + t) + .5 * softNoise((p + vec2(0, e)) * 5. - t);
   return vec2(c - a, -(b - a)) / e; }
 vec3 pour(vec2 p, vec2 at, float amt, float x) { return (pal(x) + .15) * smoothstep(.07 + .08 * amt, 0., length(p - at)) * amt; }
 void main() {
@@ -480,20 +497,18 @@ void main() {
   o = vec4(col, 1.);
 }` },
     { id: 'ink', name: 'Ink Bloom', pal: 'candy', tags: ['🎨 every note drops ink: high notes high, low notes low', '📏 stronger notes spread wider', '💧 the ink slowly drifts and fades'], frag: `
-float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 void main() {
   vec2 p = centred(), F = fitScale() * .5; vec3 col = vec3(0);
   for (int i = 0; i < 12; i++) {
     vec3 n = note(i); if (n.z < .01) break; if (n.y > 1.6) continue;
     vec2 c = vec2((fract(n.x * 5.13 + n.z * 2.71) - .5) * 1.7 * F.x, (n.x - .5) * 1.4 * F.y), d = p - c;   // pitch is height
     float r = length(d), R = .03 + .2 * n.z * sqrt(n.y / 1.6 + .03);
-    float edge = R * (.75 + .5 * vnoise(d / R * 2.2 + n.x * 37.));
+    float edge = R * (.75 + .5 * softNoise(d / R * 2.2 + n.x * 37.));
     float blot = smoothstep(edge, edge * .55, r), rim = smoothstep(.018, 0., abs(r - edge));
     col += pal(n.x) * (blot * .22 + rim * .4) * exp(-n.y * 1.1) * (.6 + n.z);
   }
   // The ink already on the page drifts a little and fades, so the picture keeps the last few seconds.
-  vec2 w = vec2(vnoise(vUv * 5. + uTravel * 2.), vnoise(vUv * 5. + 7.3 - uTravel * 2.)) - .5;
+  vec2 w = vec2(softNoise(vUv * 5. + uTravel * 2.), softNoise(vUv * 5. + 7.3 - uTravel * 2.)) - .5;
   o = vec4(max(col, prev(vUv + w * .004) * .975), 1.);
 }` },
     { id: 'spiro', name: 'Spirograph', pal: 'glow', tags: ['⚙️ three gears: bass the big one, mids the middle, highs the small', '📏 louder → that gear grows, reshaping the pattern', '🥁 beats → it flashes'], frag: `
@@ -609,13 +624,11 @@ void main() {
   o = vec4(max(col, prev(vUv) * .5), 1.);
 }` },
     { id: 'campfire', name: 'Campfire', pal: 'fire', tags: ['🔥 the flames are the spectrum: bass in the middle, highs at the edges', '📏 louder → that part of the fire leaps higher', '✨ every note throws up an ember'], frag: `
-float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 void main() {
   vec2 q = grav(), G = gravRes(); float A = G.x / G.y; vec2 p = vec2(q.x * A, q.y);
   float u = clamp(abs(q.x - .5) * 2.3, 0., 1.);   // bass in the middle of the fire, highs at its edges
   float sv = (spec(u - .04) + spec(u) + spec(u + .04)) / 3., h = (.07 + .62 * sv * (1. - .5 * u) + .12 * uBeat) * (1. - u * u);
-  float n = vnoise(vec2(p.x * 7., p.y * 5. - uTravel * 24.)) + .5 * vnoise(vec2(p.x * 15., p.y * 11. - uTravel * 40.));
+  float n = softNoise(vec2(p.x * 7., p.y * 5. - uTravel * 24.)) + .5 * softNoise(vec2(p.x * 15., p.y * 11. - uTravel * 40.));
   float f = clamp(1. - q.y / max(h, .001) + (n - .75) * .9 * q.y / max(h, .05), 0., 1.);
   vec3 col = pal(f * .95) * smoothstep(.0, .35, f) * (.5 + .8 * f);
   for (int i = 0; i < 20; i++) {
@@ -935,7 +948,7 @@ void main() {
 void main() {
   vec2 p = centred(); float r = length(p), a = atan(p.y, p.x), seg = 6.28318 / uOpt0;
   float aa = mod(a + uTravel * .8, seg); aa = abs(aa - seg * .5);
-  vec2 k = r * vec2(cos(aa), sin(aa));
+  vec2 k = r * (uRes.y > uRes.x ? vec2(sin(aa), cos(aa)) : vec2(cos(aa), sin(aa)));   // echoes stream along the screen's long side, so they never run off it
   vec3 col = prev(uncentre(k * (.975 - .03 * uBass - .02 * uBassHit))) * .9;
   float bx = aa / (seg * .5), R = .1 + .06 * uBass + .05 * uBassHit, h = spec(bx) * .3;
   float hue = abs(fract(bx * .7 + uTravel * .3) * 2. - 1.);
@@ -944,9 +957,7 @@ void main() {
   o = vec4(min(col, vec3(1.)), 1.);
 }` },
     { id: 'plasma', cat: 'wild', name: 'Plasma Storm', pal: 'glow', tags: ['🌩 a churning storm of light', '🥁 bass → it churns harder', '✨ highs → bright filaments crackle', '📏 louder → brighter, 💥 beats → a flash'], frag: `
-float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-float fbm(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 1.7; a *= .5; } return s; }
+float fbm(vec2 p) { float s = .06, a = .5; for (int i = 0; i < 3; i++) { s += a * softNoise(p); p = mat2(1.62, 1.22, -1.22, 1.62) * p + 1.7; a *= .5; } return s; }
 void main() {
   vec2 p = centred() * 2.5; float t = uTravel * 1.2;
   vec2 q = vec2(fbm(p + vec2(0., t)), fbm(p + vec2(5.2, 1.3) - t * .7));
@@ -974,7 +985,7 @@ void main() {
   col += pal(uPitch) * smoothstep(.12, 0., r) * (.2 + uBassHit + .5 * uBass);
   o = vec4(max(col, prev(vUv) * .45), 1.);
 }` },
-    { id: 'vortex', cat: 'wild', name: 'Rainbow Vortex', pal: 'ocean', opts: [{ name: 'Arms', choices: [[3, '3'], [5, '5'], [8, '8']], def: 5 }], tags: ['🌀 spiral arms pouring into the centre', '🎚 bass glows near the middle, highs out at the rim', '📏 louder → fatter arms', '🎹 mids → tighter coils'], frag: `
+    { id: 'vortex', cat: 'wild', name: 'Rainbow Vortex', pal: 'rainbow', opts: [{ name: 'Arms', choices: [[3, '3'], [5, '5'], [8, '8']], def: 5 }], tags: ['🌀 spiral arms pouring into the centre', '🎚 bass glows near the middle, highs out at the rim', '📏 louder → fatter arms', '🎹 mids → tighter coils'], frag: `
 void main() {
   vec2 p = centred(); float r = max(length(p), .001), a = atan(p.y, p.x), lr = log(r);
   float v = a * uOpt0 / 6.28318 + lr * (1.4 + 1.2 * uMid) + uTravel * 2., band = abs(fract(v) - .5);
@@ -986,11 +997,9 @@ void main() {
   o = vec4(max(col, prev(uncentre(q)) * .75), 1.);
 }` },
     { id: 'inkmelt', cat: 'wild', name: 'Ink Melt', pal: 'candy', tags: ['💧 every note drops a blot of ink, high notes high, low notes low', '🌊 the ink swirls and melts into marbling', '🥁 bass → it swirls harder'], frag: `
-float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 void main() {
   vec2 p = centred(), s = p * 1.8 + uTravel * .8; float e = .05;
-  vec2 curl = vec2(vn(s + vec2(0., e)) - vn(s - vec2(0., e)), vn(s - vec2(e, 0.)) - vn(s + vec2(e, 0.))) / (2. * e);   // swirls that never sink
+  vec2 curl = vec2(softNoise(s + vec2(0., e)) - softNoise(s - vec2(0., e)), softNoise(s - vec2(e, 0.)) - softNoise(s + vec2(e, 0.))) / (2. * e);   // swirls that never sink
   vec3 col = prev(uncentre(p - curl * (.004 + .01 * uBass + .015 * uBassHit))) * .994;
   float H = .45 * fitScale().y;
   for (int i = 0; i < 8; i++) {
@@ -1368,7 +1377,9 @@ void main() { o = vec4(mix(texture(uB, vUv).rgb, texture(uA, vUv).rgb, uMix), 1.
     const set = (k, v) => { if (u[k]) gl.uniform1f(u[k], v); };
     if (u.uRes) gl.uniform2f(u.uRes, w, h);
     if (u['uNotes[0]']) gl.uniform3fv(u['uNotes[0]'], noteBuf);
-    for (const [k, c] of [['uPalA', 0], ['uPalB', 1], ['uPalC', 2]]) if (u[k]) gl.uniform3fv(u[k], rgb(palOf(current).c[c]));
+    const ps = steps(palOf(current).c, 7);
+    if (u['uPal[0]']) gl.uniform3fv(u['uPal[0]'], ps);
+    for (const [k, c] of [['uPalA', 0], ['uPalB', 3], ['uPalC', 6]]) if (u[k]) gl.uniform3fv(u[k], ps.slice(c * 3, c * 3 + 3));
     set('uTime', t / 1000); set('uBass', S.bass); set('uMid', S.mid); set('uTreb', S.treb); set('uLevel', S.level);
     const punch = optVal(current, 'punch');
     set('uDir', optVal(current, 'dir')); set('uTrail', optVal(current, 'trail')); set('uOpt0', optVal(current, 'opt0')); set('uOpt1', optVal(current, 'opt1'));
