@@ -434,6 +434,14 @@ look has one colour.</li>
       ['A jolt forward', 'a kick drum'],
       ['Flying faster', 'busier music'],
     ]],
+    hypertree: ['A pulse of light riding an endless tree in the hyperbolic plane (the Poincaré disc): every fork splits in three, every branch is the same length, and the camera follows the pulse forever.', [
+      ['The pulse reaching the next fork', 'each beat'],
+      ['Light running out along every branch', 'the beat landing, stronger with a kick'],
+      ['A cell glowing, its rings brighter', 'its pitch sounding: bass at the bottom, highs at the top'],
+      ['Rings flowing into the rim', 'the music moving'],
+      ['Fine spokes and twinkling forks', 'cymbals and high notes'],
+      ['The disc breathing', 'bass'],
+    ]],
   };
   // Rows are written [what you see, what you hear] and shown hear → see.
   const table = (rows) => '<table class="seehear"><tr><th>You hear</th><th></th><th>You see</th></tr>' +

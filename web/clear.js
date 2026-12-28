@@ -78,7 +78,7 @@ vec2 gravRes() { return tall() ? uRes.yx : uRes; }
     moonlight: { name: 'Moonlight', c: ['#4a5878', '#a9b6cc', '#ffffff'], w: ['slate', 'silver', 'white'] },
   };
   // Plain looks draw the sound directly, like a meter (bars, scopes, rings); fancy ones build a scene from it.
-  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire', 'rain', 'tree', 'dandelion', 'lanterns', 'globe', 'planet', 'koi']);
+  const FANCY = new Set(['bloom', 'tunnel', 'stars', 'sparks', 'kaleido', 'liquid', 'aurora', 'drive', 'lava', 'spirits', 'garden', 'ripples', 'city', 'fireworks', 'constellation', 'waves', 'ink', 'spiro', 'jelly', 'vinyl', 'galaxy', 'storm', 'butterfly', 'campfire', 'rain', 'tree', 'dandelion', 'lanterns', 'globe', 'planet', 'koi', 'hypertree']);
   const LOOK_PAL = { bars: 'glow', centre: 'neon', ring: 'candy', scope: 'ice', circle: 'ocean', bloom: 'sunset', tunnel: 'neon',
     waterfall: 'fire', stars: 'ice', hifi: 'glow', ridges: 'sunset', sparks: 'fire', kaleido: 'candy', stereo: 'ocean', liquid: 'ocean', aurora: 'forest', drive: 'neon', lava: 'sunset' };
   let palOverride = null; const lookPal = {};
@@ -915,6 +915,80 @@ void main() {
   }
   col += pal(bx) * smoothstep(.004, 0., abs(q.y - roof)) * step(.06, f) * step(f, .94) * v;   // rooftop line
   o = vec4(max(col, prev(vUv) * .3), 1.);
+}` },
+    { id: 'hypertree', name: 'Hyperbolic Tree', pal: 'glow', opts: [{ name: 'View', choices: [[1, 'Whole disc'], [1.9, 'Close up']], def: 1 }], tags: ['💫 a pulse of light runs along an endless branching tree, one branch per beat', '💥 each beat → it reaches a fork, flashes and sends light down every branch', '🎚 the cells sing their own pitch: bass at the bottom, highs at the top', '🥁 bass → the disc breathes'], frag: `
+// The tree is the one dual to the Farey tessellation of the hyperbolic plane: every fork has three branches, every branch
+// is the same length, and the cells between them each run out to a point on the rim. The camera rides the pulse,
+// so after each branch the view is the same as before it: only the sound decides what you see.
+vec2 cm(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+vec2 cdv(vec2 a, vec2 b) { return vec2(a.x * b.x + a.y * b.y, a.y * b.x - a.x * b.y) / dot(b, b); }
+vec2 rot(vec2 z, float t) { float c = cos(t), s = sin(t); return vec2(c * z.x - s * z.y, s * z.x + c * z.y); }
+vec2 mob(vec2 z, vec2 a) { return cdv(z + a, vec2(1, 0) + cm(vec2(a.x, -a.y), z)); }   // the isometry taking 0 to a
+float ash(float x) { return log(x + sqrt(x * x + 1.)); }
+void main() {
+  vec2 p = centred();
+  float R = .47 * uOpt0 * (1. + .05 * uBass + .07 * uBassHit), rs = length(p) / R;
+  vec3 col = vec3(0);
+  float rim = abs(rs - 1.) * R;
+  col += mix(pal(uPitch), vec3(1), .4) * (smoothstep(.003, 0., rim) * .5 + exp(-rim * 30.) * .12) * (.5 + uLevel);
+  if (rs >= 1.) { o = vec4(col, 1.); return; }
+  vec2 zs = p / R;
+  // The step: from one fork along a branch to the next, turning left or right (a fixed pick per beat), arriving on the beat.
+  float b = floor(uDance), f = fract(uDance), turn = hash(vec2(b, 3.7)) < .5 ? 1. : -1.;
+  float e = 1. - pow(1. - f, 1.35), alpha = 1.5708 + 1.0472 * turn, L = 1.0986123;   // branch length ln 3
+  vec2 a = tanh(e * L * .5) * vec2(cos(alpha), sin(alpha));
+  float phi = 1.0472 * turn * e;
+  vec2 zw = mob(rot(zs, phi), a);   // the fork we left is 0, the branch we're on points along alpha
+  vec2 zn = rot(zw, .5236), RH = vec2(.5, .8660254), RB = vec2(.5, -.8660254);
+  vec2 w = cdv(RH - cm(zn, RB), vec2(1, 0) - zn);   // to the upper half-plane, the fork at e^(i pi/3)
+  float ga = 1., gb = 0., gc = 0., gd = 1., deep = 0.;
+  for (int i = 0; i < 48; i++) {
+    float n = floor(w.x + .5); w.x -= n; ga -= n * gc; gb -= n * gd;
+    if (dot(w, w) >= 1.) break;
+    w = vec2(-w.x, w.y) / dot(w, w);
+    float ta = ga, tb = gb; ga = -gc; gb = -gd; gc = ta; gd = tb; deep += 1.;
+  }
+  // Which rim point this cell runs out to, seen from the screen: its direction picks the cell's pitch.
+  vec2 zc = abs(gc) < .5 ? vec2(1, 0) : cdv(vec2(-gd / gc, 0) - RH, vec2(-gd / gc, 0) - RB);
+  vec2 sc = rot(mob(rot(zc, -.5236), -a), -phi);
+  float k = abs(atan(sc.x, -sc.y)) / 3.14159, lv = spec(k);
+  float y = w.y, hp = 2. / (1. - rs * rs) / (R * min(uRes.x, uRes.y));   // one pixel, in hyperbolic lengths
+  float fade = smoothstep(.5, .12, hp);   // detail finer than a pixel fades out near the rim
+  // Horocycles: rings closing in on the cell's rim point, flowing inward as the music moves.
+  float lr = log(y) * 2.4 - uTravel * 2.5, rd = abs(fract(lr) - .5) / 2.4;
+  float ring = smoothstep(.035 + hp, 0., rd) * smoothstep(.15, .04, hp);
+  // Spokes: the lines running straight into the rim point, lit by the highs.
+  float sx = abs(fract(w.x * 6. + .5) - .5) / 6., sd = ash(sx / y);
+  float spoke = smoothstep(.02 + hp, 0., sd) * fade;
+  vec3 cell = pal(k);
+  col += cell * (.05 + .45 * lv * lv) * smoothstep(.7, 2.2, y);   // a soft fill deep in the cell
+  col += cell * ring * (.12 + 1.4 * lv);
+  col += pal(.9) * spoke * .5 * uTreb * smoothstep(.95, 2., y) * (.3 + lv);
+  // The tree itself.
+  float dt = ash((dot(w, w) - 1.) / (2. * y));
+  float dPulse = 2. * atanh(min(rs, .999));
+  float near = exp(-dPulse * .9);
+  float line = smoothstep(.04 + hp, .01, dt), glow = exp(-dt / .14) * fade;
+  vec3 tc = mix(pal(.55), vec3(.8, .9, 1.), .45);
+  col += tc * (line * (.35 + .5 * near) + glow * (.12 + .3 * near));
+  // Forks: small knots that twinkle with the highs.
+  float dv = min(length(w - RH), length(w - vec2(-.5, .8660254)));
+  col += mix(tc, pal(.95), .5) * smoothstep(.13 + hp, 0., dv / sqrt(y)) * (.3 + 1.2 * peak(.8)) * fade;
+  // The pulse's trail along the branch it's on and the one before; on the beat it reaches a fork and light runs out
+  // along every branch at once.
+  float r = length(zw), th = atan(zw.y, zw.x);
+  float ds = ash(2. * r * abs(sin(th - alpha)) / (1. - r * r)), al = 2. * atanh(clamp(r * cos(th - alpha), -.999, .999));
+  float pa = e * L, trail = step(0., al) * step(al, pa) * exp(-(pa - al) * 1.4);
+  float di = ash(2. * r * abs(sin(th + 1.5708)) / (1. - r * r)), ai = 2. * atanh(clamp(-r * sin(th), -.999, .999));
+  trail = max(trail, step(0., ai) * step(ai, L) * exp(-(pa + ai) * 1.4));
+  float tm = smoothstep(.1, 0., min(mix(9., ds, step(0., al) * step(al, pa)), mix(9., di, step(0., ai) * step(ai, L))));
+  vec3 hot = mix(pal(uPitch), vec3(1, .95, .85), .55);
+  col += hot * tm * trail * (2. + 2. * uLevel);
+  float dz = 2. * atanh(min(r, .999)), front = f * L * 2.6;
+  col += hot * line * smoothstep(.35, 0., abs(dz - front)) * exp(-f * 1.6) * (1.2 + 2. * uBassHit + uBeat) * fade;
+  // The pulse itself, always at the centre.
+  col += hot * (exp(-dPulse * dPulse * 90.) * 2. + exp(-dPulse * 6.) * (.35 + .9 * uBeat) );
+  o = vec4(col, 1.);
 }` },
     // ---------- Wild (cat 'wild'): give up some clarity to look spectacular. Still only the sound moves them. ----------
     { id: 'hyperwarp', cat: 'wild', name: 'Hyperwarp', pal: 'neon', tags: ['〰 the sound wave rings the centre and gets sucked into a warp', '🥁 bass → the warp rushes outward faster', '🎹 mids → it twists', '✨ highs → the ripples get wobblier'], frag: `
