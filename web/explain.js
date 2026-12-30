@@ -434,6 +434,48 @@ look has one colour.</li>
       ['A jolt forward', 'a kick drum'],
       ['Flying faster', 'busier music'],
     ]],
+    flame: ['A wild one: each frame the last picture is shrunk into three turning copies of itself, so a fractal (an iterated function system) grows out of a glowing seed and keeps reshaping.', [
+      ['The first copy growing (tinted {low})', 'bass'],
+      ['The second copy growing', 'the middle range: voices and instruments'],
+      ['The third copy growing (tinted {high})', 'cymbals and high notes'],
+      ['The copies turning', 'the music moving'],
+      ['A flash at the heart', 'a kick drum'],
+    ]],
+    spiral2: ['A wild one: a Möbius flow (w = log((z − A) / (z − B))) bends a plain grid into two spirals, one where tiles are born and one where they vanish.', [
+      ['A tile lighting up', 'its pitch sounding'],
+      ['The tiles pouring faster', 'louder, busier music'],
+      ['The spirals winding tighter', 'the middle range: voices and instruments'],
+      ['The seams flaring', 'a kick drum, and a little on every beat'],
+    ]],
+    lightning: ['A wild one: bolts of lightning from a core, one per pitch, jagged with smooth noise.', [
+      ['A bolt flaring and reaching further', 'its pitch sounding: bass bolts at the bottom, highs at the top'],
+      ['Wilder crackle', 'louder music'],
+      ['The core blazing', 'bass and kicks'],
+    ]],
+    smoke: ['A wild one: coloured smoke pours off the floor and every frame the last picture drifts up along a swirling flow.', [
+      ['A thicker plume', 'a louder note at that pitch (low notes left, high notes right)'],
+      ['The smoke swirling harder', 'bass'],
+      ['Rising faster', 'louder music'],
+      ['A puff all along the floor', 'a kick drum'],
+    ]],
+    truchet: ['A wild one: Truchet tiles, squares with two quarter-circle arcs that join into a maze; each tile has a pitch.', [
+      ['A tile glowing', 'its pitch sounding'],
+      ['The maze reshuffling, with a flash', 'every fourth beat'],
+      ['Thicker lines', 'louder music'],
+      ['Sparks running faster along the arcs', 'busier music'],
+    ]],
+    moire: ['A wild one: two sets of rings laid over each other; where they line up and where they don\'t makes a moiré pattern.', [
+      ['The centres drifting apart, the pattern changing', 'bass and kicks'],
+      ['Tighter rings', 'the middle range: voices and instruments'],
+      ['A third set of rings joining in', 'cymbals and high notes'],
+      ['Rings glowing near the middle', 'bass'],
+      ['Rings glowing at the edge', 'the highest sounds'],
+    ]],
+    droste: ['A wild one: an outer frame drawn from the spectrum, then the picture shrunk and turned every frame, so frames fall inward forever (the Droste effect).', [
+      ['The frame lighting up as you go round it', 'pitches sounding: bass at the bottom, highs at the top'],
+      ['Frames falling in faster', 'bass and kicks'],
+      ['Frames twisting', 'the middle range: voices and instruments'],
+    ]],
     hypertree: ['A pulse of light riding an endless tree in the hyperbolic plane (the Poincaré disc): every fork splits in three, every branch is the same length, and the camera follows the pulse forever.', [
       ['The pulse reaching the next fork', 'each beat'],
       ['Light running out along every branch', 'the beat landing, stronger with a kick'],

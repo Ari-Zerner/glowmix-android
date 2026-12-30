@@ -1144,6 +1144,116 @@ void main() {
   }
   o = vec4(min(col, vec3(1.2)), 1.);
 }` },
+    { id: 'flame', cat: 'wild', name: 'Fractal Fire', pal: 'fire', tags: ['🔥 a fractal that copies itself into three smaller, turning copies, over and over', '🥁 bass → the first copy grows', '🎹 mids → the second', '✨ highs → the third', '💥 a kick → a flash at the heart'], frag: `
+// Each frame the last picture is shrunk into three turning copies of itself; repeated, that draws the fractal (an IFS) whose
+// shape the sound keeps bending. Every copy is tinted toward its own pitch: bass low, mids middle, highs high.
+void main() {
+  vec2 p = centred(); vec3 col = vec3(0.);
+  for (int k = 0; k < 3; k++) {
+    float fk = float(k), b = k == 0 ? uBass : k == 1 ? uMid : uTreb;
+    float th = uTravel * (.25 + .12 * fk) + fk * 2.094, s = .5 + .14 * b;
+    vec2 t = .4 * vec2(cos(fk * 2.094 + uTravel * .11), sin(fk * 2.094 + uTravel * .11));
+    vec2 q = p - t; q = mat2(cos(th), sin(th), -sin(th), cos(th)) * q / s;   // undo the copy's turn, shift and shrink
+    q *= 1. + .12 * dot(q, q);   // a gentle bulge, so the copies curl like flames instead of tiling
+    vec2 uv = uncentre(q); float inside = step(abs(uv.x - .5), .5) * step(abs(uv.y - .5), .5);
+    vec3 c = prev(uv) * inside; float lum = max(c.r, max(c.g, c.b));
+    col = max(col, mix(c, pal(fk * .5) * lum, .3) * (.8 + .12 * b));
+  }
+  float r = length(p);
+  col = max(col, pal(uPitch) * smoothstep(.16 + .06 * uBassHit, 0., r) * (.5 + .6 * uLevel));
+  col += pal(1.) * exp(-r * 18.) * uBassHit * .6;
+  o = vec4(min(col, vec3(1.)), 1.);
+}` },
+    { id: 'spiral2', cat: 'wild', name: 'Double Spiral', pal: 'ultraviolet', opts: [{ name: 'Arms', choices: [[6, '6'], [10, '10'], [16, '16']], def: 10 }], tags: ['🌀 tiles pouring out of one whirlpool and into another', '🎚 each tile has a pitch and lights up when it sounds', '📏 louder → they pour faster', '🥁 a kick → the seams flare'], frag: `
+// A loxodromic Möbius flow: w = log((z - A) / (z - B)) turns the plane into a strip, and a plain grid there becomes two
+// spirals, one where tiles are born (A) and one where they vanish (B).
+void main() {
+  vec2 z = centred() * 2.2, A = vec2(-.7, .15 * sin(uTravel * .3)), B = vec2(.7, -.15 * sin(uTravel * .3));
+  if (tall()) { A = A.yx; B = B.yx; }
+  vec2 u = z - A, v = z - B; float lr = log(length(u) / length(v)), an = atan(u.y * v.x - u.x * v.y, dot(u, v));
+  float N = uOpt0, s1 = an * N / 6.28318 + lr * (1.2 + .6 * uMid), s2 = lr * 2.5 - uTravel * 1.6 - an * .4;
+  vec2 g = vec2(s1, s2), f = fract(g), fw = max(fwidth(g), vec2(1e-4));
+  float id = mod(floor(s1), N) * 7. + mod(floor(s2), 64.), k = hash(vec2(id, 3.7)), e = spec(k);
+  float line = max(1. - smoothstep(0., 1.5, min(f.x, 1. - f.x) / fw.x), 1. - smoothstep(0., 1.5, min(f.y, 1. - f.y) / fw.y));
+  float fade = smoothstep(.6, .08, max(fw.x, fw.y));   // too fine to draw near the two centres: let it go dark
+  vec3 col = pal(k) * (.1 + 1.3 * e) * (1. - .5 * line) + pal(1. - k) * line * (.25 + 1.3 * uBassHit + .3 * uBeat);
+  col *= fade;
+  col += pal(uPitch) * (exp(-length(u) * 9.) + exp(-length(v) * 9.)) * (.3 + .8 * uLevel);
+  o = vec4(col, 1.);
+}` },
+    { id: 'lightning', cat: 'wild', name: 'Lightning Web', pal: 'ice', opts: [{ name: 'Bolts', choices: [[5, '5'], [7, '7'], [9, '9']], def: 7 }], tags: ['⚡ bolts of lightning from a glowing core, one per pitch', '🎚 a bolt flares when its pitch sounds: bass bolt at the bottom, highs at the top', '📏 louder → wilder crackle', '🥁 a kick → the core blazes'], frag: `
+void main() {
+  vec2 p = centred(); float R = .42, n = uOpt0; vec3 col = prev(vUv) * .78;
+  float core = .05 + .04 * uBass + .04 * uBassHit;
+  for (int i = 0; i < 9; i++) {
+    if (float(i) >= n) break;
+    float fi = float(i), k = fi / (n - 1.), e = spec(k);
+    float ang = -1.4 + k * 2.8 + .2 * sin(uTravel * .5 + fi * 1.7);   // bass bolts point down, highs up
+    if (fract(fi * .5) > .1) ang = 3.14159 - ang;   // alternate sides
+    vec2 end = R * (.75 + .35 * e) * vec2(cos(ang), sin(ang)), dir = normalize(end), nrm = vec2(-dir.y, dir.x);
+    float s = dot(p, dir) / length(end), w = dot(p, nrm);
+    if (s < -.05 || s > 1.05) continue;
+    float jag = (.03 + .07 * uLevel) * sin(3.14159 * clamp(s, 0., 1.));
+    float off = jag * (softNoise(vec2(s * 7., uTravel * 9. + fi * 13.)) + .5 * softNoise(vec2(s * 19., uTravel * 13. + fi * 5.)));
+    float d = abs(w - off) + max(0., -s) + max(0., s - 1.) * .3;
+    float amt = .08 + 1.4 * e * e;
+    col += pal(k) * (smoothstep(.006, 0., d) * 1.4 + exp(-d * 40.) * .35) * amt;
+    col += pal(k) * smoothstep(.03, 0., length(p - end)) * amt;   // a spark where the bolt lands
+  }
+  float r = length(p);
+  col += pal(uPitch) * (smoothstep(core, core * .4, r) + exp(-r * 12.) * (.3 + uBassHit));
+  o = vec4(min(col, vec3(1.)), 1.);
+}` },
+    { id: 'smoke', cat: 'wild', name: 'Colour Smoke', pal: 'acid', tags: ['💨 coloured smoke rising off the floor, low notes on the left, high on the right', '📏 louder note → a thicker plume at its pitch', '🥁 bass → the smoke swirls harder', '💥 a kick → a puff across the floor'], frag: `
+void main() {
+  vec2 q = grav(), r = gravRes() / min(gravRes().x, gravRes().y), s = q * r * 3. - vec2(0., uTravel * 1.5); float e = .06;
+  vec2 curl = vec2(softNoise(s + vec2(0., e)) - softNoise(s - vec2(0., e)), softNoise(s - vec2(e, 0.)) - softNoise(s + vec2(e, 0.))) / (2. * e);
+  vec2 from = q - (vec2(0., .004 + .006 * uLevel) + curl * vec2(1. / r.x, 1. / r.y) * (.0025 + .006 * uBass + .006 * uBassHit));
+  vec3 col = prev(gravToUv(from)) * .992;
+  float x = q.x, sp = spec(x);
+  float src = smoothstep(.05 + .05 * uBassHit, 0., q.y) * (pow(sp, 1.4) * 1.2 + .5 * uBassHit);
+  col = max(col, (pal(x) + .05) * src);
+  o = vec4(min(col, vec3(1.)), 1.);
+}` },
+    { id: 'truchet', cat: 'wild', name: 'Truchet Neon', pal: 'rainbow', tags: ['〰 a maze of neon arcs, each tile tuned to its own pitch', '🎚 a tile glows when its pitch sounds', '🥁 every four beats the maze reshuffles', '📏 louder → thicker lines and faster sparks'], frag: `
+void main() {
+  vec2 p = centred() * 6. + vec2(.4, .7) * uTravel * .5, c = floor(p), f = fract(p);
+  float bar = floor(uDance / 4.);
+  if (hash(c + 31. * bar) > .5) f.x = 1. - f.x;   // the tile's two arcs: corners (0,0)+(1,1) or flipped
+  float d1 = length(f), d2 = length(f - 1.), d = min(abs(d1 - .5), abs(d2 - .5));
+  float a = d1 < d2 ? atan(f.y, f.x) : atan(1. - f.y, 1. - f.x);   // 0..pi/2 along the arc
+  float k = hash(c + 7.7), e = spec(k), wd = .04 + .06 * uLevel;
+  float line = smoothstep(wd, wd * .4, d), glow = exp(-d * 18.) * .35;
+  float spark = smoothstep(.25, 0., abs(fract(a / 1.5708 - uTravel * 2. + k) - .5) - .25);
+  vec3 col = pal(k) * (line * (.25 + 1.3 * e) * (.6 + .6 * spark) + glow * (.2 + e));
+  col *= 1. + .8 * pow(1. - fract(uDance / 4.), 6.);   // the reshuffle lands with a flash
+  o = vec4(max(col, prev(vUv) * .5), 1.);
+}` },
+    { id: 'moire', cat: 'wild', name: 'Moiré Bloom', pal: 'tropical', tags: ['◎ two sets of rings overlapping into shimmering patterns', '🥁 bass → the centres drift apart', '🎹 mids → the rings tighten', '✨ highs → a third set joins in', '🎚 colour runs outward from bass to highs'], frag: `
+void main() {
+  vec2 p = centred(), dv = vec2(cos(uTravel * .4), sin(uTravel * .53)) * (.12 + .25 * uBass + .1 * uBassHit);
+  vec2 c3 = .3 * vec2(sin(uTravel * .31), cos(uTravel * .27));
+  float F = 42. + 22. * uMid, r1 = length(p - dv), r2 = length(p + dv), r3 = length(p - c3);
+  float v = sin(r1 * F - uTravel * 4.) * sin(r2 * F - uTravel * 4.);
+  v = mix(v, v * sin(r3 * F * 1.3 + uTravel * 3.), smoothstep(.05, .5, uTreb));
+  float rr = clamp(length(p) * 1.6, 0., 1.), e = spec(rr);
+  float hue = abs(fract(rr * .8 + (r1 - r2) * 1.5 + uTravel * .1) * 2. - 1.);
+  vec3 col = pal(hue) * smoothstep(.1, .7, v) * (.45 + 1.2 * e) * (1. + .5 * uBeat) + pal(1. - hue) * smoothstep(-.1, -.8, v) * .12;
+  o = vec4(col, 1.);
+}` },
+    { id: 'droste', cat: 'wild', name: 'Droste Frames', pal: 'sunset', opts: [{ name: 'Shape', choices: [[4, 'The screen'], [3, 'Triangles'], [6, 'Hexagons']], def: 4 }], tags: ['🖼 frames inside frames inside frames, turning as they fall inward', '🎚 the outer frame lights up by pitch as you go round it', '🥁 bass → they fall in faster', '🎹 mids → they twist'], frag: `
+float side(float a, float n) { float s = 6.28318 / n; return cos(s * .5) / cos(mod(a, s) - s * .5); }
+void main() {
+  vec2 p = centred(); float tw = .012 + .04 * uMid, z = 1.035 + .03 * uBass + .03 * uBassHit;
+  vec2 q = mat2(cos(tw), -sin(tw), sin(tw), cos(tw)) * p * z;
+  vec3 col = prev(uncentre(q)) * .965;
+  float n = uOpt0, a = atan(p.y, p.x), d;
+  if (n == 4.) { vec2 dd = abs(p) - .47 * fitScale(); d = abs(max(dd.x, dd.y)); }   // the screen's own shape
+  else d = abs(length(p) / side(a + 1.5708 + 3.14159 / n, n) - .47);   // a polygon, flat side down
+  float x = fract(a / 6.28318 + .25), xx = x < .5 ? x * 2. : 2. - x * 2., e = spec(xx);   // bass at the bottom, highs at the top
+  col = max(col, pal(xx) * (smoothstep(.012, 0., d) * (.35 + 1.2 * e) + exp(-d * 50.) * .3 * e));
+  o = vec4(min(col, vec3(1.)), 1.);
+}` },
     // ---------- Sounds around you (cat 'room'): for talk, parties, nature through the mic. ----------
     // Live ones follow the moment; slow ones draw the last few minutes from hist().
     { id: 'chatter', cat: 'room', name: 'Chatter', pal: 'candy', tags: ['🗣 every sound blows a bubble: high voices high, low voices low', '📏 louder → bigger bubbles', '🌫 hiss and clatter → fizz'], frag: `
