@@ -1388,6 +1388,63 @@ void main() {
   }
   o = vec4(max(col, prev(vUv) * .6), 1.);
 }` },
+    { id: 'halftone', cat: 'wild', name: 'Halftone Waves', pal: 'glow', tags: ['⚫ a field of dots swelling and shrinking like a printed photo come alive', '🎚 dots light up by pitch: bass in the middle, highs at the edge', '🥁 bass → big waves roll through', '📏 louder → bigger dots'], frag: `
+void main() {
+  vec2 p = centred(); float N = 22.; vec2 g = p * N, c = floor(g) + .5, f = g - c, cp = c / N;
+  float r = length(cp), x = clamp(r * 1.5, 0., 1.), e = spec(x);
+  float h = .5 + .5 * sin(r * 9. - uTravel * 3.) * (.3 + .8 * uBass) + .25 * sin(cp.x * 6. + uTravel * 1.3) * sin(cp.y * 5. - uTravel);
+  float R = clamp(.12 + .3 * h * (.5 + uLevel) + .25 * e, .02, .62);
+  float dot_ = smoothstep(R, R - .08, length(f));
+  float hue = abs(fract(x * .9 + h * .3) * 2. - 1.);
+  vec3 col = pal(hue) * dot_ * (.25 + 1.1 * e + .3 * h) * (1. + .5 * uBeat);
+  o = vec4(col, 1.);
+}` },
+    { id: 'mercury', cat: 'wild', name: 'Mercury', pal: 'candy', tags: ['🫧 blobs of liquid metal merging and splitting', '🎚 each blob has a pitch and swells when it sounds', '🥁 a kick → they all bulge', '📏 louder → they move faster'], frag: `
+void main() {
+  vec2 p = centred(), F = fitScale() * .5; float fld = 0.; vec2 grad = vec2(0.); float hk = 0., wsum = 0.;
+  for (int i = 0; i < 8; i++) {
+    float fi = float(i), k = (fi + .5) / 8., e = spec(k);
+    vec2 c = vec2(.7 * F.x * sin(uTravel * (.31 + .07 * fi) + fi * 2.1), .7 * F.y * sin(uTravel * (.27 + .05 * fi) + fi * 1.3));
+    float rr = (.07 + .09 * e + .03 * uBassHit), d2 = dot(p - c, p - c) + 1e-4, v = rr * rr / d2;
+    fld += v; grad += -2. * v * (p - c) / d2; hk += k * v; wsum += v;
+  }
+  float inside = smoothstep(.95, 1.05, fld);
+  vec3 n = normalize(vec3(-grad * .12 / fld, 1.));   // the slope of the field's log as a surface normal: smooth even at a blob's heart
+  vec3 rf = reflect(vec3(0., 0., -1.), n);
+  float k = hk / wsum, env = .5 + .5 * sin(rf.x * 5. + rf.y * 3. + uTravel * .5);
+  vec3 col = mix(pal(k), vec3(1.), .15) * (.25 + .9 * env) * inside;
+  col += vec3(1.) * pow(max(dot(rf, normalize(vec3(-.4, .6, 1.))), 0.), 30.) * inside * (.5 + uTreb);
+  col += pal(k) * smoothstep(.5, .95, fld) * (1. - inside) * .35;   // a glow just outside
+  o = vec4(col, 1.);
+}` },
+    { id: 'snowflake', cat: 'wild', name: 'Snowflake', pal: 'ice', tags: ['❄ a snowflake that keeps growing new branches', '🎚 the arms are the spectrum: bass near the middle, highs at the tips', '🥁 a kick → it sprouts a ring of crystal', '📏 louder → it grows faster'], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p), a = atan(p.y, p.x), seg = 1.0472;   // six arms, mirrored
+  float aa = abs(mod(a + 1.5708, seg) - seg * .5);
+  vec2 k = r * vec2(cos(aa), sin(aa));
+  vec3 col = prev(uncentre(p * (.99 - .01 * uLevel))) * .9;   // last frame, grown a little outward
+  float x = clamp(k.x * 2.2, 0., 1.), e = spec(x);
+  float arm = smoothstep(.016 + .012 * e, 0., k.y) * step(k.x, .46);
+  float br = smoothstep(.012, 0., abs(k.y - abs(fract(k.x * 7. + .5) - .5) * .5 * (.3 + 1.5 * e))) * step(k.y, .06 + .12 * e) * step(.04, k.x) * step(k.x, .46);
+  col = max(col, pal(x) * (arm * (.35 + 1.1 * e) + br * (.3 + 1.3 * e)));
+  col = max(col, pal(uPitch) * smoothstep(.01, 0., abs(r - .06 - .05 * uBassHit)) * uBassHit);
+  o = vec4(min(col, vec3(1.)), 1.);
+}` },
+    { id: 'iris', cat: 'wild', name: 'Iris', pal: 'tropical', tags: ['👁 a giant glowing eye whose iris is the spectrum', '🎚 fibres glow by pitch all the way round: bass at the bottom, highs at the top', '🥁 bass → the pupil widens', '💥 a kick → the iris flares'], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p), a = atan(p.y, p.x);
+  float x = fract(a / 6.28318 + .25), xx = x < .5 ? x * 2. : 2. - x * 2., e = spec(xx);
+  float pupil = .09 + .07 * uBass + .03 * uBassHit, R = .4;
+  float fib = .5 + .5 * softNoise(vec2(a * 18., r * 4. - uTravel * .6)), fib2 = .5 + .5 * softNoise(vec2(a * 45. + 3., r * 9.));
+  float t = clamp((r - pupil) / (R - pupil), 0., 1.), inIris = step(pupil, r) * smoothstep(R, R - .01, r);
+  float glowv = (.15 + 1.4 * e * (1. - t * .6)) * (.4 + .6 * fib * fib2);
+  float hue = abs(fract(xx * .6 + t * .4 + uTravel * .05) * 2. - 1.);
+  vec3 col = pal(hue) * glowv * inIris * (1. + .8 * uBassHit * (1. - t));
+  col += pal(1. - hue) * smoothstep(.01, 0., abs(r - R)) * (.3 + .7 * uLevel);   // the rim
+  col += pal(uPitch) * exp(-abs(r - pupil) * 60.) * (.4 + uBassHit);
+  col += vec3(1.) * smoothstep(.035, 0., length(p - vec2(-.06, .07))) * .5 * step(r, pupil + .04);   // a catch light
+  o = vec4(max(col, prev(vUv) * .5), 1.);
+}` },
     // ---------- Sounds around you (cat 'room'): for talk, parties, nature through the mic. ----------
     // Live ones follow the moment; slow ones draw the last few minutes from hist().
     { id: 'chatter', cat: 'room', name: 'Chatter', pal: 'candy', tags: ['🗣 every sound blows a bubble: high voices high, low voices low', '📏 louder → bigger bubbles', '🌫 hiss and clatter → fizz'], frag: `

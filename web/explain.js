@@ -523,6 +523,31 @@ look has one colour.</li>
       ['A jolt', 'a kick drum'],
       ['Twisting faster', 'busier music'],
     ]],
+    halftone: ['A wild one: a grid of dots whose sizes follow waves, like a printed photo come alive.', [
+      ['Dots lighting up near the middle', 'bass'],
+      ['Dots lighting up at the edge', 'the highest sounds'],
+      ['Big waves rolling through', 'bass'],
+      ['Bigger dots', 'louder music'],
+    ]],
+    mercury: ['A wild one: metaballs, blobs whose fields add up so they merge when close, shaded like liquid metal; each blob has a pitch.', [
+      ['A blob swelling', 'its pitch sounding'],
+      ['All the blobs bulging', 'a kick drum'],
+      ['Moving faster', 'louder, busier music'],
+      ['Highlights sparkling', 'cymbals and hi-hats'],
+    ]],
+    snowflake: ['A wild one: six mirrored arms drawn from the spectrum, and every frame the last picture grows outward a little, so it keeps sprouting.', [
+      ['The arm glowing near the middle', 'bass'],
+      ['The arm glowing at the tips', 'the highest sounds'],
+      ['Longer side branches', 'a stronger sound at that point of the arm'],
+      ['A ring of crystal', 'a kick drum'],
+      ['Growing faster', 'louder music'],
+    ]],
+    iris: ['A wild one: an eye whose iris fibres are the spectrum, wrapped round the pupil.', [
+      ['Fibres glowing round the iris', 'pitches sounding: bass at the bottom, highs at the top'],
+      ['The pupil widening', 'bass and kicks'],
+      ['The iris flaring', 'a kick drum'],
+      ['The rim glowing', 'louder music'],
+    ]],
     hypertree: ['A pulse of light riding an endless tree in the hyperbolic plane (the Poincaré disc): every fork splits in three, every branch is the same length, and the camera follows the pulse forever.', [
       ['The pulse reaching the next fork', 'each beat'],
       ['Light running out along every branch', 'the beat landing, stronger with a kick'],
