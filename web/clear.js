@@ -1314,6 +1314,80 @@ void main() {
   col += pal(uPitch) * smoothstep(.1, 0., r) * (.3 + .8 * uBass);
   o = vec4(max(col, prev(vUv) * .4), 1.);
 }` },
+    { id: 'circuit', cat: 'wild', name: 'Circuit Board', pal: 'forest', tags: ['🔌 pulses of light racing along circuit traces', '🎚 each trace has a pitch and lights up when it sounds', '📏 louder → faster pulses', '🥁 a kick → the pads flash'], frag: `
+void main() {
+  vec2 p = centred() * 8. + vec2(0., uTravel * .4), n = floor(p + .5), f = p - n;
+  vec3 col = vec3(0.); float wd = .045 + .02 * uLevel;
+  // Traces run along the grid lines between nodes; a fixed hash says which pieces are there, so they join into a network.
+  for (int v = 0; v < 2; v++) {
+    vec2 id = v == 0 ? vec2(floor(p.x), n.y) : vec2(n.x, floor(p.y));
+    if (hash(id * 1.31 + float(v) * 17.) > .55) continue;
+    float d = abs(v == 0 ? f.y : f.x), along = v == 0 ? fract(p.x) : fract(p.y);
+    float k = hash(id + float(v) * 5.7 + 2.3), e = spec(k);
+    float pulse = smoothstep(.2, 0., abs(fract(along - uTravel * 1.5 + k * 3.) - .5) - .3);
+    col += pal(k) * (smoothstep(wd, wd * .5, d) * (.08 + (.1 + pulse) * (.2 + 1.4 * e)) + exp(-d * 30.) * .1 * e);
+  }
+  float pad = step(hash(n + 4.4), .25), dn = length(f);
+  col += pal(hash(n + 1.1)) * pad * (smoothstep(.13, .1, dn) * .25 + smoothstep(.02, 0., abs(dn - .13)) * (.4 + 1.3 * uBassHit + .3 * uBeat));
+  o = vec4(max(col, prev(vUv) * .55), 1.);
+}` },
+    { id: 'hexpulse', cat: 'wild', name: 'Hex Pulse', pal: 'candy', tags: ['⬡ a honeycomb with waves of light rolling out from the middle', '🥁 every beat sends a new wave', '🎚 cells light up by pitch: bass in the middle, highs at the edge', '📏 louder → cells lift and glow'], frag: `
+void main() {
+  vec2 p = centred() * 9.; const vec2 s = vec2(1., 1.7320508);
+  vec2 a = mod(p, s) - s * .5, b = mod(p - s * .5, s) - s * .5, g = dot(a, a) < dot(b, b) ? a : b, id = p - g;
+  float hx = max(abs(g.x) * .5 + abs(g.y) * .866, abs(g.x));   // distance to the hexagon's edge (.5 at the edge)
+  float r = length(id) / 9., x = clamp(r * 1.6, 0., 1.), e = spec(x);
+  float ph = fract(uDance), wave = exp(-pow((r - ph * 1.1) * 7., 2.)) * (1. - ph) * (.5 + uBassHit);
+  float lift = .1 + 1.2 * e + wave * 1.5;
+  float hue = abs(fract(x * .8 + hash(id) * .15) * 2. - 1.);
+  float cell = smoothstep(.5, .44, hx), rim = smoothstep(.06, 0., abs(hx - .44));
+  vec3 col = pal(hue) * cell * lift * (.5 + .5 * smoothstep(.5, 0., hx)) * (.8 + .5 * uLevel) + pal(1. - hue) * rim * (.15 + wave * 2.);
+  o = vec4(col, 1.);
+}` },
+    { id: 'polyhedra', cat: 'wild', name: 'Neon Polyhedra', pal: 'acid', opts: [{ name: 'Shape', choices: [[0, 'Icosahedron'], [1, 'Cube'], [2, 'Octahedron']], def: 0 }], tags: ['🔷 a glowing wireframe solid tumbling in space', '🥁 bass → it swells', '🎚 each edge has a pitch and lights up when it sounds', '💥 a kick → a shell bursts out of it'], frag: `
+float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)); }
+vec3 V(int i) {
+  if (uOpt0 == 1.) { return vec3(i & 1, (i >> 1) & 1, (i >> 2) & 1) * 2. - 1.; }
+  if (uOpt0 == 2.) { vec3 v = vec3(0.); v[i % 3] = i < 3 ? 1.5 : -1.5; return v; }
+  float t = 1.618; int k = i / 4; vec2 q = vec2((i & 1) == 0 ? 1. : -1., (i & 2) == 0 ? t : -t);
+  return k == 0 ? vec3(0., q) : k == 1 ? vec3(q, 0.) : vec3(q.y, 0., q.x);
+}
+vec2 proj(vec3 v, mat3 R, float sc) { v = R * v; return v.xy * sc / (4. - v.z * .6); }
+void main() {
+  vec2 p = centred(); float a = uTravel * .35, b = uTravel * .23 + .5;
+  mat3 R = mat3(cos(a), 0., sin(a), 0., 1., 0., -sin(a), 0., cos(a)) * mat3(1., 0., 0., 0., cos(b), -sin(b), 0., sin(b), cos(b));
+  float sc = .72 * (1. + .25 * uBass + .15 * uBassHit);
+  int n = uOpt0 == 1. ? 8 : uOpt0 == 2. ? 6 : 12; float el = uOpt0 == 1. ? 2. : uOpt0 == 2. ? 2.13 : 2.;
+  vec3 col = prev(uncentre(p * .985)) * .82; int m = 0;
+  vec3 W[12]; vec2 P[12];
+  for (int i = 0; i < 12; i++) { W[i] = V(i); P[i] = proj(W[i], R, sc); }   // corners once, not once per edge
+  for (int i = 0; i < 12; i++) { if (i >= n) break;
+    for (int j = 0; j < 12; j++) { if (j <= i || j >= n) continue;
+      if (abs(length(W[i] - W[j]) - el) > .1) continue;   // only real edges
+      float k = fract(float(m) * .618 + .1); m++;
+      float d = seg(p, P[i], P[j]), e = spec(k);
+      col += pal(k) * (smoothstep(.006, 0., d) * (.35 + 1.3 * e) + exp(-d * 45.) * .25 * e);
+    }
+  }
+  float r = length(p), sh = .45 * fract(uDance) + .1;
+  col += pal(uPitch) * smoothstep(.01, 0., abs(r - sh)) * pow(1. - fract(uDance), 3.) * (.3 + uBassHit);
+  o = vec4(min(col, vec3(1.)), 1.);
+}` },
+    { id: 'ribbons', cat: 'wild', name: 'Ribbon Dance', pal: 'tropical', tags: ['🎀 silky ribbons twisting across the screen, one per range of pitch', '🎚 a ribbon flares when its pitch sounds: bass on one side, highs on the other', '📏 louder → they swing wider', '🥁 a kick → they jolt'], frag: `
+void main() {
+  vec2 q = alongLong(); float L = longRatio(), x = q.x * L; vec3 col = vec3(0.);
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i), k = (fi + .5) / 6., e = spec(k);
+    float base = (k - .5) * .7, amp = .05 + .12 * uLevel + .05 * uBassHit;
+    float y = base + amp * sin(x * (2.2 + fi * .4) + uTravel * (1.2 + fi * .25) + fi) + .04 * sin(x * 5.3 - uTravel * 2.);
+    float tw = sin(x * (3. + fi * .3) - uTravel * 1.7 + fi * 2.), wd = (.012 + .05 * abs(tw)) * (.6 + .8 * e);
+    float d = abs(q.y - y), face = smoothstep(wd, wd * .6, d), shade = .45 + .55 * abs(tw);
+    float sheen = pow(abs(tw), 8.) * face;
+    col = max(col, pal(k) * face * shade * (.2 + 1.2 * e) + vec3(sheen) * .35 * (.3 + e));
+    col += pal(k) * exp(-d * 30.) * .06 * e;
+  }
+  o = vec4(max(col, prev(vUv) * .6), 1.);
+}` },
     // ---------- Sounds around you (cat 'room'): for talk, parties, nature through the mic. ----------
     // Live ones follow the moment; slow ones draw the last few minutes from hist().
     { id: 'chatter', cat: 'room', name: 'Chatter', pal: 'candy', tags: ['🗣 every sound blows a bubble: high voices high, low voices low', '📏 louder → bigger bubbles', '🌫 hiss and clatter → fizz'], frag: `

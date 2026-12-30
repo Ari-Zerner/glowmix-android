@@ -500,6 +500,29 @@ look has one colour.</li>
       ['Flying faster', 'louder, busier music'],
       ['The edges of the crystal flashing', 'a kick drum'],
     ]],
+    circuit: ['A wild one: traces along a grid, with a fixed pattern of which pieces are there, so they join into a circuit; each trace has a pitch.', [
+      ['A trace lighting up, pulses racing along it', 'its pitch sounding'],
+      ['Faster pulses', 'louder, busier music'],
+      ['The pads flashing', 'a kick drum, and a little on every beat'],
+    ]],
+    hexpulse: ['A wild one: a honeycomb, with a wave rolling out from the middle on every beat.', [
+      ['A wave of light rolling outward', 'each beat, stronger with a kick'],
+      ['Cells lifting near the middle', 'bass'],
+      ['Cells lifting at the edge', 'the highest sounds'],
+      ['Everything brighter', 'louder music'],
+    ]],
+    polyhedra: ['A wild one: a wireframe solid (icosahedron, cube or octahedron) turning in 3D, each edge given its own pitch.', [
+      ['An edge lighting up', 'its pitch sounding'],
+      ['The solid swelling', 'bass and kicks'],
+      ['A ring bursting out of it', 'each beat, brighter with a kick'],
+      ['Turning faster', 'louder, busier music'],
+    ]],
+    ribbons: ['A wild one: six twisting ribbons, one per range of pitch, from bass at one side to highs at the other.', [
+      ['A ribbon widening and flaring', 'its range of pitch sounding'],
+      ['The ribbons swinging wider', 'louder music'],
+      ['A jolt', 'a kick drum'],
+      ['Twisting faster', 'busier music'],
+    ]],
     hypertree: ['A pulse of light riding an endless tree in the hyperbolic plane (the Poincaré disc): every fork splits in three, every branch is the same length, and the camera follows the pulse forever.', [
       ['The pulse reaching the next fork', 'each beat'],
       ['Light running out along every branch', 'the beat landing, stronger with a kick'],
