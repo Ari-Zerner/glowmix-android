@@ -476,6 +476,30 @@ look has one colour.</li>
       ['Frames falling in faster', 'bass and kicks'],
       ['Frames twisting', 'the middle range: voices and instruments'],
     ]],
+    opart: ['A wild one: bold stripes, bent by smooth waves and a bulge in the middle, like a 1960s op-art painting.', [
+      ['The stripes bulging out of the middle', 'bass and kicks'],
+      ['The stripes rippling', 'the middle range: voices and instruments'],
+      ['The dark stripes filling with colour, from the bottom of the screen up', 'pitches sounding: bass at the bottom, highs at the top'],
+      ['The stripes sliding faster', 'louder, busier music'],
+    ]],
+    sunburst: ['A wild one: a sun throws one ray per pitch, and every frame the light streams a little further outward.', [
+      ['A ray streaming out', 'its pitch sounding: bass at the bottom, highs at the top'],
+      ['Longer rays', 'louder music'],
+      ['The sun flaring and swelling', 'a kick drum'],
+      ['The sun\'s colour', 'the main pitch right now'],
+    ]],
+    warpgrid: ['A wild one: a neon grid, pulled toward every note that sounds as if each were a weight on a trampoline.', [
+      ['A dent in the grid', 'a note starting (high notes high, low notes low; colour = pitch)'],
+      ['A deeper dent', 'a stronger note'],
+      ['The whole grid wobbling', 'bass'],
+      ['Brighter lines', 'louder music'],
+    ]],
+    crystal: ['A wild one: a tunnel whose walls are smooth noise folded into mirrored facets, so it looks like crystal.', [
+      ['Crystal lighting up close by', 'bass'],
+      ['Crystal lighting up far ahead', 'the highest sounds'],
+      ['Flying faster', 'louder, busier music'],
+      ['The edges of the crystal flashing', 'a kick drum'],
+    ]],
     hypertree: ['A pulse of light riding an endless tree in the hyperbolic plane (the Poincaré disc): every fork splits in three, every branch is the same length, and the camera follows the pulse forever.', [
       ['The pulse reaching the next fork', 'each beat'],
       ['Light running out along every branch', 'the beat landing, stronger with a kick'],

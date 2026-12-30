@@ -1254,6 +1254,66 @@ void main() {
   col = max(col, pal(xx) * (smoothstep(.012, 0., d) * (.35 + 1.2 * e) + exp(-d * 50.) * .3 * e));
   o = vec4(min(col, vec3(1.)), 1.);
 }` },
+    { id: 'opart', cat: 'wild', name: 'Op Art Waves', pal: 'berry', tags: ['〰 bold stripes that bend and ripple like a 60s op-art painting', '🥁 bass → the stripes bulge out of the middle', '🎹 mids → they ripple', '🎚 the stripes take on colour by pitch from the bottom of the screen up'], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p);
+  vec2 w = p + .08 * vec2(sin(p.y * 6. + uTravel * 2.), sin(p.x * 5. - uTravel * 1.7)) * (.3 + 1.5 * uMid);
+  w *= 1. - (.35 * uBass + .25 * uBassHit) * exp(-r * r * 6.);   // a bulge from the middle
+  float s = w.x * 14. + sin(w.y * 3. + uTravel) * 1.5 - uTravel * 2., f = abs(fract(s) - .5) * 2.;
+  float band = smoothstep(.5 - fwidth(s) * 2., .5 + fwidth(s) * 2., f);
+  float x = clamp(vUv.y, 0., 1.); if (!tall()) x = vUv.x;
+  float e = (spec(x - .03) + spec(x) + spec(x + .03)) / 3.;   // smoothed, so the colour flows instead of banding
+  vec3 ink = pal(x) * (.06 + 1.1 * e);
+  vec3 col = mix(ink, mix(pal(1.), vec3(1.), .5) * (.7 + .35 * uLevel), band);
+  col *= 1. + .25 * uBeat;
+  o = vec4(col, 1.);
+}` },
+    { id: 'sunburst', cat: 'wild', name: 'Sunburst', pal: 'sunset', tags: ['☀ a sun throwing rays of light, one ray per pitch', '🎚 a ray streams out when its pitch sounds: bass at the bottom, highs at the top', '🥁 a kick → the sun flares', '📏 louder → the rays stretch further'], frag: `
+void main() {
+  vec2 p = centred(); float r = length(p), a = atan(p.y, p.x);
+  vec3 col = prev(uncentre(p * (.975 - .02 * uBassHit))) * .9;   // the light streams outward
+  float x = fract(a / 6.28318 + .25), xx = x < .5 ? x * 2. : 2. - x * 2.;
+  float n = 48., ray = abs(fract(xx * n * .5 + .5) - .5) * 2.;
+  float e = spec((floor(xx * n * .5) + .5) / (n * .5)), R = .07 + .03 * uBass + .04 * uBassHit;
+  float beam = smoothstep(.55, 0., ray) * smoothstep(R, R + .02, r) * smoothstep(R + .08 + .45 * e * (.5 + uLevel), R, r);
+  col += pal(xx) * beam * (.05 + 1.3 * e);
+  float sun = smoothstep(R, R - .01, r);
+  col = max(col, mix(pal(uPitch), vec3(1.), .25 * sun) * (sun * (.55 + .4 * uLevel) + exp(-max(r - R, 0.) * 22.) * (.1 + .7 * uBassHit)));
+  o = vec4(min(col, vec3(1.)), 1.);
+}` },
+    { id: 'warpgrid', cat: 'wild', name: 'Warp Grid', pal: 'neon', tags: ['🕸 a neon grid that every note dents like a ball dropped on a trampoline', '🎚 a dent where each note lands: high notes high, low notes low, colour = pitch', '📏 a stronger note → a deeper dent', '🥁 bass → the whole grid wobbles'], frag: `
+void main() {
+  vec2 p = centred(), F = fitScale() * .5, w = p; vec3 glow = vec3(0.);
+  for (int i = 0; i < 16; i++) {
+    vec3 nt = note(i); if (nt.z <= 0. || nt.y > 3.) continue;
+    vec2 at = vec2(.8 * F.x * (fract(nt.x * 37.17 + nt.z * 5.3) * 2. - 1.), (nt.x - .5) * 1.7 * F.y);
+    vec2 dv = p - at; float d2 = dot(dv, dv), fade = smoothstep(3., .5, nt.y), pull = nt.z * fade * (.6 + .4 * exp(-nt.y * 2.));
+    w -= dv * pull * .045 / (d2 + .02);   // the grid is pulled into the dent
+    glow += pal(nt.x) * exp(-d2 * 60.) * pull * .6;
+  }
+  w += .015 * vec2(sin(p.y * 9. + uTravel * 4.), sin(p.x * 9. + uTravel * 3.)) * uBass;
+  vec2 g = w * 9. + vec2(0., uTravel * .5), f = abs(fract(g) - .5), fw = fwidth(g);
+  float line = max(smoothstep(fw.x * 1.5, 0., .5 - f.x), smoothstep(fw.y * 1.5, 0., .5 - f.y));
+  float stretch = clamp(length(fw) * 6., 0., 1.);   // lines bunched into a dent glow hotter
+  float hue = clamp(w.y / (1.7 * F.y) + .5, 0., 1.);
+  vec3 col = pal(hue) * line * (.25 + .6 * uLevel + 1.2 * stretch) + glow;
+  o = vec4(max(col, prev(vUv) * .55), 1.);
+}` },
+    { id: 'crystal', cat: 'wild', name: 'Crystal Tunnel', pal: 'ocean', opts: [{ name: 'Facets', choices: [[5, '5'], [6, '6'], [8, '8']], def: 6 }], tags: ['💠 flying down a tunnel of mirrored crystal', '🎚 rings of crystal light up by pitch: bass close by, highs far ahead', '📏 louder → faster', '🥁 a kick → the walls flash'], frag: `
+void main() {
+  vec2 p = centred(); float r = max(length(p), .002), a = atan(p.y, p.x), seg = 6.28318 / uOpt0;
+  float aa = abs(mod(a + uTravel * .3, seg) - seg * .5);   // mirrored facets
+  float z = .35 / r + uTravel * 2.5;
+  vec2 t = vec2(aa * 3., z);
+  float c1 = softNoise(t * 2.) * .6 + softNoise(t * 5. + 3.) * .4, edge = smoothstep(.04, 0., abs(c1 - .5));
+  float depth = clamp(.35 / r / 8., 0., 1.), ring = spec(depth);   // near = bass, far ahead = highs
+  float fog = smoothstep(.06, .5, r);
+  float hue = abs(fract(c1 + z * .05) * 2. - 1.);
+  vec3 col = pal(depth) * (.08 + .9 * ring) * (.3 + c1) * fog;
+  col += pal(hue) * edge * fog * (.25 + .6 * uLevel + 1.2 * uBassHit);
+  col += pal(uPitch) * smoothstep(.1, 0., r) * (.3 + .8 * uBass);
+  o = vec4(max(col, prev(vUv) * .4), 1.);
+}` },
     // ---------- Sounds around you (cat 'room'): for talk, parties, nature through the mic. ----------
     // Live ones follow the moment; slow ones draw the last few minutes from hist().
     { id: 'chatter', cat: 'room', name: 'Chatter', pal: 'candy', tags: ['🗣 every sound blows a bubble: high voices high, low voices low', '📏 louder → bigger bubbles', '🌫 hiss and clatter → fizz'], frag: `
