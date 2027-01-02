@@ -26,6 +26,7 @@ const settings = {
   titles: store.get('titles', true),
   captions: store.get('captions', true),
   asource: store.get('asource', 'phone'),
+  shuffle: store.get('shuffle', false),
 };
 const STORE_KEY = {};
 let favs = new Set(store.get('favs', []));
@@ -204,8 +205,24 @@ function show(id, blend = BLEND, record = true) {
   if (!$('info').hidden) openInfo(id);
   if (!$('colours').hidden) renderColours();
 }
+// Shuffle: Next draws from a shuffled deck of the looks in rotation, so every one comes up once before any repeats;
+// Back (and Next after Back) walks the looks you've already seen.
+let deck = [];
+function drawShuffled(p) {
+  deck = deck.filter((id) => p.includes(id) && id !== current);
+  if (!deck.length) {
+    deck = p.filter((id) => id !== current);
+    for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  }
+  return deck.shift() || p[0];
+}
 function step(d) {
   const p = pool(); if (!p.length) return;
+  if (settings.shuffle) {
+    const to = histPos + d, id = history[to];
+    if (to >= 0 && to < history.length && id !== current && p.includes(id)) { histPos = to; show(id, BLEND, false); return; }
+    if (d > 0) { show(drawShuffled(p)); return; }
+  }
   const i = p.indexOf(current);
   show(p[i < 0 ? 0 : (i + d + p.length) % p.length]);
 }
@@ -384,6 +401,11 @@ function toggleCycle() {
   if (settings.interval > 0) { lastInterval = settings.interval; settings.interval = 0; toast('⏸ Holding this look until you swipe'); }
   else { settings.interval = lastInterval || 20; lastSwitch = performance.now(); toast(`▶️ New look ${label(INTERVALS, settings.interval).toLowerCase()}`); }
   store.set('interval', settings.interval); updateCycle(); renderChips(); UL.event(settings.interval > 0 ? 'resume' : 'hold');
+}
+
+function toggleShuffle() {
+  settings.shuffle = !settings.shuffle; deck = []; store.set('shuffle', settings.shuffle); renderChips();
+  toast(settings.shuffle ? '🔀 Shuffling the looks' : '➡️ Looks in order'); UL.event('setting', { k: 'shuffle', v: String(settings.shuffle) });
 }
 
 function openSheet(id) {
@@ -784,6 +806,7 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'f' || k === 'F') toggleFav();
   else if (k === 'x' || k === 'X') hideCurrent();
   else if (k === 'c' || k === 'C') toggleCycle();
+  else if (k === 'r' || k === 'R') toggleShuffle();
   else if (k === 'Enter') toggleFull();
   else if (k === 'l' || k === 'L') { $('picker').hidden ? openPicker() : closeSheet(); }
   else if (k === 'p' || k === 'P') { $('colours').hidden ? openColours() : closeSheet(); }
@@ -801,6 +824,7 @@ const CHIPS = {
     after: () => { lastSwitch = performance.now(); if (settings.interval) lastInterval = settings.interval; updateCycle(); } },
   's-palette': { key: 'palette', opts: () => [['look', "Each look's own"], ...Object.entries(CL.PALETTES).map(([k, P]) => [k, P.name])],
     after: () => { CL.setPalette(settings.palette); describe(current, false); } },
+  's-shuffle': { key: 'shuffle', opts: () => [[false, 'In order'], [true, 'Shuffle']], after: () => { deck = []; } },
   's-quality': { key: 'quality', opts: () => [['auto', 'Automatic'], ['low', 'Battery saver'], ['mid', 'Balanced'], ['high', 'Crisp']], after: size },
   's-asource': { key: 'asource', opts: () => [['phone', 'What my phone plays'], ['mic', 'The microphone (music in the room)']], after: applyAndroidSource },
   's-delay': { key: 'delay', opts: () => [['auto', ANDROID ? `Automatic (${btRoute ? 'Bluetooth: 0.2 s' : 'none now'})` : 'None'], [100, '0.1 s'], [200, '0.2 s'], [300, '0.3 s'], [450, '0.45 s']] },
